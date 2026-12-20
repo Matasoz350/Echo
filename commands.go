@@ -55,7 +55,7 @@ func matchShortcut(ctx context.Context, roots []string, name string) (string, er
 				return nil
 			}
 			if found != "" {
-				return errors.New("Multiple Start menu matches. Open the intended shortcut manually.")
+				return nil
 			}
 			found = path
 			return nil

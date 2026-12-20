@@ -155,6 +155,8 @@ func windowsDesktop(workspace string) *desktopTools {
 			return err
 		}
 		switch s.ID {
+		case "music", "account", "game", "unsupported":
+			return integrated(ctx, d, s)
 		case "steam", "cs2", "shortcut", "shutdown":
 			return extraAction(ctx, d, s)
 		}

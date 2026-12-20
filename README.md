@@ -11,7 +11,7 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Web and Agent Mode in 0.10.1
+## Web and Agent Mode in 0.11.0
 
 Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
 
@@ -25,6 +25,9 @@ Echo sends up to five public search snippets to your local model. It shows the r
 
 No password, shell token or administrator access is needed. When switched on, Echo can perform up to five supported actions per request. Shutdown and additional Start menu shortcuts require confirmation.
 
+- “Open Steam, select Example account and launch My Game” checks the visible Steam picker for a unique named control. If needed, choose the account manually. Confirm the active account before continuing. Echo looks up the game by its installed title across Steam libraries.
+- “Open GitHub and go to repositories and then go to Sudoku Duel” goes directly to Matasoz350/Sudoku1v1. Use owner/repository for other owners. Short names default to Matasoz350.
+- “Open Discord and then play music on Apple Music” requests both actions in order. With duplicate shortcuts, Echo offers the first exact match, checking your Start menu before the shared one. Check its path. Apple Music supports play, pause, next and previous through the Windows media session. Start a song once if needed. Echo cannot select a specific song.
 - “Open Steam and start Counter-Strike 2” sends requests to the registered Steam client. Steam handles sign-in, installation and account permissions. Echo cannot verify that the game finished loading.
 - “Open Visual Studio Code” looks for an exact matching Windows Start menu shortcut. Check the displayed path before confirming. Echo passes no custom arguments.
 - “Write a Python example in Notepad and save it on my Desktop” creates a uniquely named plain text file and opens it in Notepad. Code stays as text. The Desktop may sync through OneDrive.
@@ -36,7 +39,7 @@ No password, shell token or administrator access is needed. When switched on, Ec
 - “Set up a math study session” asks the local model to choose up to three approved offline apps or folders. Name the apps directly if your model cannot choose.
 - “Write a packing checklist in Notepad” creates a new text file in %LOCALAPPDATA%\Echo\Workspace after a complete answer and asks Windows to open it. This explicit action skips the manual file preview. Files are never overwritten.
 
-Stop or disable Agent Mode to cancel the remaining actions. Press Esc during a desktop sequence even if a different app has focus. This does not undo actions already completed. The log shows requests accepted by Windows. Echo cannot read the screen, click controls, send arbitrary keystrokes, run shell commands or verify the final state of another app.
+Stop or disable Agent Mode to cancel the remaining actions. Press Esc during a desktop sequence even if a different app has focus. This does not undo actions already completed. The log shows requests accepted by Windows. A failed step stops the sequence. Echo uses a fixed PowerShell script for Steam picker accessibility controls and Apple Music playback. It cannot execute custom commands, send arbitrary keystrokes or verify the final state of another app.
 
 ### Automatic memory
 

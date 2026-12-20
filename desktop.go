@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"regexp"
 	"sort"
@@ -187,8 +188,8 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 			}
 		}()
 	}
-	for _, s := range steps {
-		send(event{Kind: "phase", Text: "Agent · " + s.Label + " · Esc to stop"})
+	for i, s := range steps {
+		send(event{Kind: "phase", Text: fmt.Sprintf("Agent · %d/%d · %s · Esc to stop", i+1, len(steps), s.Label)})
 		select {
 		case <-ctx.Done():
 			return errors.New("Agent stopped.")
