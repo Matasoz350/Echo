@@ -233,8 +233,9 @@ footer {
   margin-right: 9px;
 }
 #state.live:before {
-  background: white;
-  border-color: white;
+  background: #46dc89;
+  border-color: #46dc89;
+  box-shadow: 0 0 0 3px #46dc8917;
 }
 header {
   height: 62px;
@@ -559,5 +560,110 @@ dialog div {
       opacity: 0;
       transform: translateY(4px);
     }
+  }
+}
+
+.hardware {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #0a0a0a;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 18px 0;
+  padding: 10px 14px;
+}
+.hardware details {
+  min-width: 0;
+  flex: 1;
+}
+.hardware summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 6px 0;
+  white-space: pre-wrap;
+}
+.hardware p,
+#specs {
+  font-size: 13px;
+}
+#specs {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 18px;
+  overflow-wrap: anywhere;
+}
+#specs dt {
+  color: #999;
+}
+#specs dd {
+  margin: 0;
+}
+#rescan {
+  font-size: 12px;
+  color: #ccc;
+}
+.rating {
+  display: block;
+  font-size: 12px;
+  font-weight: 550;
+  margin-top: 6px;
+  color: #aaa;
+}
+.rating:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 7px 1px 0;
+}
+.rating.good {
+  color: #46dc89;
+}
+.rating.fair {
+  color: #f3cb58;
+}
+.rating.poor {
+  color: #ff7373;
+}
+#decision {
+  font-size: 14px;
+  margin-top: 16px;
+}
+#decision span {
+  display: block;
+  color: #cecece;
+  font-weight: 400;
+  margin-top: 6px;
+}
+@media (max-width: 680px) {
+  aside {
+    flex-basis: 160px;
+    padding: 12px 6px;
+  }
+  aside button {
+    gap: 6px;
+    padding: 8px 6px;
+  }
+  .build {
+    display: none;
+  }
+  .row + .row {
+    margin-left: 0;
+  }
+  #filters {
+    gap: 9px;
+  }
+  .tools {
+    flex-wrap: wrap;
+  }
+  #search {
+    min-width: 170px;
+  }
+  footer {
+    gap: 0;
   }
 }

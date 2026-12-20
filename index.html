@@ -111,6 +111,18 @@
         <div class="wrap">
           <h1>Model library</h1>
           <p id="count"></p>
+          <div class="hardware">
+            <details>
+              <summary id="pcSummary">This PC</summary>
+              <dl id="specs"></dl>
+              <p>
+                Ratings estimate memory and storage for a short chat. Longer
+                context and other apps can increase memory use. Hardware details
+                stay on this PC.
+              </p>
+            </details>
+            <button id="rescan">Rescan</button>
+          </div>
           <div class="tools">
             <input
               type="search"
@@ -140,6 +152,7 @@
     <dialog>
       <h2></h2>
       <p></p>
+      <section id="decision"></section>
       <div>
         <button id="dismiss">Cancel</button
         ><button class="accent" id="approve">Download</button>
@@ -149,6 +162,7 @@
       /*CATALOG*/
     </script>
     <script>
+      /*FIT*/
       /*SCRIPT*/
     </script>
   </body>

@@ -92,7 +92,74 @@ let filter = "All",
   pending = "";
 const compact = (s) => s.toLowerCase().replace(/[-_. :]/g, "");
 const GB = (s) => parseFloat(s) / (s.endsWith("MB") ? 1000 : 1);
+let hardware = null;
+const memory = (n) => (n / 2 ** 30).toFixed(1) + " GiB";
+function rating(element, size, ready = false, explain = false) {
+  const fit = modelFit(hardware, size, ready);
+  element.className = "rating " + fit.level;
+  element.textContent = fit.label;
+  element.title = fit.why;
+  if (explain) add(element, "span", fit.why);
+}
+function refreshHardware() {
+  $("#rescan").disabled = true;
+  $("#pcSummary").textContent = "Checking hardware…";
+  scanHardware().catch(() => window.setHardware(null));
+}
+window.setHardware = (pc) => {
+  hardware = pc;
+  $("#rescan").disabled = false;
+  const list = $("#specs");
+  list.replaceChildren();
+  const pair = (label, text) => {
+    add(list, "dt", label);
+    add(list, "dd", text);
+  };
+  $("#pcSummary").textContent = "This PC";
+  if (pc) {
+    const gpu = pc.GPUs.reduce((best, g) => (g.VRAM > best.VRAM ? g : best), {
+      VRAM: 0,
+    });
+    const drive = pc.Drives.find((d) => d.Drive === pc.ModelDrive);
+    const summary = [
+      pc.RAM ? memory(pc.RAM) + " RAM" : "",
+      gpu.VRAM ? memory(gpu.VRAM) + " VRAM" : "",
+      drive?.Known ? (drive.Free / 1e9).toFixed(0) + " GB free" : "",
+    ].filter(Boolean);
+    $("#pcSummary").textContent = ["This PC", ...summary].join("   ·   ");
+    pair(
+      "CPU",
+      (pc.CPU || "Unknown") + " · " + pc.Threads + " logical processors",
+    );
+    pair(
+      "Memory",
+      pc.RAM
+        ? memory(pc.RAM) + " total · " + memory(pc.Available) + " available"
+        : "Unknown",
+    );
+    if (!pc.GPUs.length) pair("GPU", "Not detected");
+    for (const g of pc.GPUs)
+      pair("GPU", g.Name + " · " + memory(g.VRAM) + " dedicated");
+    for (const d of pc.Drives)
+      pair(
+        d.Drive + (d.Media ? " " + d.Media : ""),
+        (d.Known
+          ? (d.Free / 1e9).toFixed(1) +
+            " GB free of " +
+            (d.Total / 1e9).toFixed(1) +
+            " GB"
+          : "Capacity unavailable") +
+          (d.Drive === pc.ModelDrive ? " · Model drive" : ""),
+      );
+    if (!drive) pair("Model drive", "Unknown");
+    pair("Display", Math.round(window.devicePixelRatio * 100) + "% scale");
+  } else pair("Status", "Windows hardware details unavailable.");
+  if (library) renderLibrary();
+};
+$("#rescan").onclick = refreshHardware;
+
 function download(id, size) {
+  rating($("#decision"), size, false, true);
   const dialog = $("dialog");
   $("dialog h2").textContent = "Download " + id + "?";
   $("dialog p").textContent =
@@ -161,6 +228,7 @@ function renderLibrary() {
         (entries.length === 1 ? " version" : " versions"),
       "meta",
     );
+    const badge = add(info, "span");
     const row = add(card, "div", "", "row"),
       sel = add(row, "select"),
       btn = add(row, "button");
@@ -182,6 +250,7 @@ function renderLibrary() {
     const update = () => {
       const id = sel.value,
         ready = models.includes(id);
+      rating(badge, entries.find((x) => x.id === id).size, ready);
       sel.title = id;
       btn.textContent = ready ? "Chat" : "Download";
       btn.disabled = !!job || !online;
@@ -443,8 +512,10 @@ $("#back").onclick =
     () => {
       library = !library;
       render();
-      if (library) $("#search").focus();
-      else $("textarea").focus();
+      if (library) {
+        $("#search").focus();
+        refreshHardware();
+      } else $("textarea").focus();
     };
 $("#refresh").onclick = () => start("scan");
 $("#cancel").onclick = () => cancelJob();

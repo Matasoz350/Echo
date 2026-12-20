@@ -21,6 +21,7 @@ jobs:
       - run: go test ./...
       - run: go vet ./...
       - run: node --check app.js
+      - run: node --test fit.test.js
       - name: Build Windows x64
         shell: pwsh
         run: |

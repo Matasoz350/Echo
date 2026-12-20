@@ -25,3 +25,11 @@ For a missing version, clear filters and search for an exact local tag in the fo
 ## Appearance in 0.3.0
 
 Echo uses a black workspace, a plain text transcript and a compact model list. Monochrome icons from [Lobe Icons](https://github.com/lobehub/lobe-icons) are embedded in the executable. Model families use a family, provider or base model mark. Unrecognized custom models use the Ollama logo. An icon does not imply a cloud connection.
+
+## Hardware and display in 0.4.0
+
+Open **Model library → This PC** to see a local snapshot of the CPU, RAM, dedicated GPU memory, fixed volumes and display scale. Use **Rescan** to refresh it. Echo checks OLLAMA_MODELS or the default user model folder. A separately configured Ollama service may use another drive. SSD-like and HDD-like labels use the Windows seek penalty hint. Echo does not upload the hardware inventory.
+
+Each version has a rough fit estimate for a short text conversation. Green indicates enough dedicated NVIDIA memory with headroom. Yellow indicates possible CPU use, limited headroom or uncertain GPU support. Red indicates likely insufficient disk space or memory. Gray means missing information. Echo estimates memory as 1.12 times the download size plus 1 GiB and reserves 1 GiB of VRAM and 3 GiB of system RAM. This is a heuristic, not a benchmark. It cannot measure free VRAM, driver compatibility or the actual context size. A manually entered tag may have no known size. Ratings do not prevent downloads.
+
+Echo requests per-monitor DPI awareness before creating its window and resizes for Windows display scale changes.

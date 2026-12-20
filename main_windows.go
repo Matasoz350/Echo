@@ -19,6 +19,9 @@ import (
 //go:embed index.html
 var page string
 
+//go:embed fit.js
+var fitScript string
+
 //go:embed app.js
 var script string
 
@@ -27,7 +30,7 @@ var style string
 
 //go:embed logos.svg
 var logos string
-var version = "0.3.0"
+var version = "0.4.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -45,17 +48,18 @@ func darkCaption(hwnd uintptr) {
 
 func main() {
 	runtime.LockOSThread()
+	width, height := configureDPI()
 	root := filepath.Join(os.Getenv("LOCALAPPDATA"), "Echo")
 	if e := os.MkdirAll(root, 0700); e != nil {
 		panic(e)
 	}
-	w := webview.NewWithOptions(webview.WebViewOptions{DataPath: filepath.Join(root, "webview"), AutoFocus: true, WindowOptions: webview.WindowOptions{Title: "Echo", Width: 1120, Height: 760, Center: true}})
+	w := webview.NewWithOptions(webview.WebViewOptions{DataPath: filepath.Join(root, "webview"), AutoFocus: true, WindowOptions: webview.WindowOptions{Title: "Echo", Width: width, Height: height, Center: true}})
 	if w == nil {
 		panic("WebView2 unavailable")
 	}
 	defer w.Destroy()
 	darkCaption(uintptr(w.Window()))
-	w.SetSize(740, 520, webview.HintMin)
+	trackDPI(w)
 	db, e := database(filepath.Join(root, "echo.db"))
 	if e != nil {
 		w.SetHtml("Echo could not open its local chat database. Check your disk space and permissions.")
@@ -68,6 +72,17 @@ func main() {
 			panic(e)
 		}
 	}
+	var scanning sync.Mutex
+	bind("scanHardware", func() {
+		if !scanning.TryLock() {
+			return
+		}
+		go func() {
+			defer scanning.Unlock()
+			b, _ := json.Marshal(inspectMachine())
+			w.Dispatch(func() { w.Eval("window.setHardware(" + string(b) + ")") })
+		}()
+	})
 	bind("loadChats", func() ([]conversation, error) { return history(db) })
 	bind("saveChat", func(c conversation) error { return save(db, c) })
 	bind("removeChat", func(id string) error { _, e := db.Exec("DELETE FROM chats WHERE id=?", id); return e })
@@ -112,6 +127,6 @@ func main() {
 		}()
 		return true
 	})
-	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
+	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
 	w.Run()
 }
