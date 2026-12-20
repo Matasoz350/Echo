@@ -43,6 +43,13 @@
       <button id="library">
         <svg><use href="#grid" /></svg>Model library
       </button>
+      <button id="storage">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 13l3-9h12l3 9" />
+          <rect x="3" y="13" width="18" height="7" rx="2" />
+          <path d="M6 16.5h1m3 0h1" /></svg
+        >Storage
+      </button>
       <small>History</small>
       <nav></nav>
       <footer>
@@ -105,6 +112,32 @@
           <div class="fine">
             Enter to run　 /　 Shift + Enter for a new line
           </div>
+        </div>
+      </section>
+      <section id="storagePage" hidden>
+        <div class="wrap">
+          <div class="diskLine">
+            <h1>Storage</h1>
+            <button id="refreshStorage">Refresh</button>
+          </div>
+          <p>
+            Choose where Echo saves new models. Your existing models stay where
+            they are until you move them.
+          </p>
+          <div class="preference">
+            <label for="preferred">Download location</label
+            ><select id="preferred"></select>
+            <p id="path"></p>
+          </div>
+          <div id="storageResult" role="status"></div>
+          <h2>Drives</h2>
+          <div id="driveList"></div>
+          <h2>Installed models</h2>
+          <div id="stored"></div>
+          <p class="fine">
+            Echo manages its own folders on selected drives. Ollama’s global
+            settings stay unchanged.
+          </p>
         </div>
       </section>
       <section id="models" hidden>
@@ -183,6 +216,9 @@
     <dialog>
       <h2></h2>
       <p></p>
+      <label id="destination" hidden
+        >Destination<select id="target"></select
+      ></label>
       <section id="decision"></section>
       <div>
         <button id="dismiss">Cancel</button

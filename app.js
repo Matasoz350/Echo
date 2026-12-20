@@ -105,6 +105,196 @@ function rating(element, size, ready = false, explain = false) {
   element.title = fit.why;
   if (explain) add(element, "span", fit.why);
 }
+let storagePage = false,
+  items = [],
+  preference = "ollama",
+  defaultDrive = "",
+  storageResult = "";
+const spaceText = (n) =>
+  n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : (n / 1e6).toFixed(0) + " MB";
+const availableDrives = () =>
+  (hardware?.Drives || [])
+    .filter((d) => d.Known && d.Total && d.Fixed !== false)
+    .sort((a, b) => b.Free - a.Free);
+const resolveDrive = (value) =>
+  value === "auto" ? availableDrives()[0]?.Drive : value;
+const displayLocation = (key) =>
+  key === "ollama" ? "Ollama default" : key + " · Echo Models";
+function driveOptions(sel, value, allowDefault = true, exclude = "") {
+  sel.replaceChildren();
+  const drives = availableDrives();
+  if (allowDefault) {
+    add(sel, "option", "Ollama default").value = "ollama";
+    add(
+      sel,
+      "option",
+      "Automatic · most space" +
+        (drives.length ? " (" + drives[0].Drive + ")" : ""),
+    ).value = "auto";
+  }
+  for (const d of drives) {
+    if (d.Drive === exclude) continue;
+    add(
+      sel,
+      "option",
+      d.Drive + " " + (d.Label || "") + " · " + spaceText(d.Free) + " free",
+    ).value = d.Drive;
+  }
+  if ([...sel.options].some((o) => o.value === value)) sel.value = value;
+  else if (allowDefault && value) {
+    const o = add(sel, "option", value + " unavailable");
+    o.value = value;
+    o.disabled = true;
+    sel.value = value;
+  }
+}
+function selectVolume(value) {
+  if (hardware)
+    hardware.ModelDrive =
+      value === "ollama" ? defaultDrive : resolveDrive(value) || "";
+}
+function renderStorage() {
+  const sel = $("#preferred");
+  driveOptions(sel, preference);
+  sel.disabled = !!job;
+  $("#refreshStorage").disabled = !!job;
+  $("#storageResult").textContent = storageResult;
+  const drives = availableDrives(),
+    dest = resolveDrive(preference);
+  const path = drives.find((d) => d.Drive === dest)?.Folder;
+  $("#path").textContent =
+    preference === "ollama"
+      ? "New downloads use Ollama’s current folder. Choose Automatic to use the drive with the most free space."
+      : path
+        ? "Next download → " + path
+        : "Waiting for a usable drive. Choose another location if this continues.";
+  const list = $("#driveList");
+  list.replaceChildren();
+  for (const d of hardware?.Drives || []) {
+    const row = add(list, "div", "", "disk");
+    const line = add(row, "div", "", "diskLine");
+    add(line, "b", d.Drive + " " + (d.Label || "Local disk"));
+    if (d === drives[0]) add(line, "span", "Most free space", "pick");
+    add(
+      line,
+      "span",
+      d.Known
+        ? spaceText(d.Free) + " free of " + spaceText(d.Total)
+        : "Space unknown",
+      "capacity",
+    );
+    const bar = add(row, "div", "", "meter");
+    if (d.Known && d.Total) {
+      const fraction = d.Free / d.Total;
+      const fill = add(
+        bar,
+        "div",
+        "",
+        fraction < 0.1 ? "critical" : fraction < 0.25 ? "warning" : "",
+      );
+      fill.style.width = Math.max(0, Math.min(100, (1 - fraction) * 100)) + "%";
+    }
+  }
+  if (!list.children.length)
+    add(list, "p", "No local drive details available.");
+  const files = $("#stored");
+  files.replaceChildren();
+  if (!items.length)
+    add(
+      files,
+      "p",
+      job === "scan" ? "Checking local models…" : "No local models detected.",
+    );
+  for (const item of items) {
+    const row = add(files, "div", "", "storedModel"),
+      info = add(row, "div");
+    add(info, "b", friendlyModel(item.Name));
+    add(info, "p", displayLocation(item.Store) + " · " + spaceText(item.Size));
+    const buttons = add(row, "div", "", "diskLine");
+    const move = add(buttons, "button", "Move"),
+      del = add(buttons, "button", "Delete", "danger");
+    move.disabled =
+      !!job ||
+      !drives.some((d) => d.Drive !== item.Store) ||
+      !/^[a-z0-9._-]+:[a-z0-9._-]+$/.test(item.Name);
+    del.disabled = !!job;
+    move.onclick = () => manageModel(item, true);
+    del.onclick = () => manageModel(item, false);
+  }
+}
+function manageModel(item, move) {
+  const dlg = $("dialog"),
+    sel = $("#target"),
+    approve = $("#approve");
+  $("dialog h2").textContent = (move ? "Move " : "Delete ") + item.Name + "?";
+  $("dialog p").textContent =
+    (move
+      ? "Echo will copy and verify this model before removing the original from "
+      : "This removes the model from ") +
+    displayLocation(item.Store) +
+    ". " +
+    (item.Store === "ollama"
+      ? "Other apps using that Ollama model will lose access. "
+      : "") +
+    "Your conversations will stay in Echo.";
+  $("#destination").hidden = !move;
+  approve.textContent = move ? "Move model" : "Delete model";
+  const note = $("#decision");
+  note.className = "";
+  note.textContent = move
+    ? ""
+    : "Shared model files may still be needed by other versions.";
+  approve.disabled = false;
+  if (move) {
+    driveOptions(sel, resolveDrive(preference), false, item.Store);
+    sel.onchange = () => {
+      const drive = availableDrives().find((d) => d.Drive === sel.value);
+      approve.disabled = !drive || drive.Free < item.Size + 256 * 2 ** 20;
+      note.textContent = approve.disabled
+        ? "Not enough free space."
+        : spaceText(item.Size) + " → " + drive.Folder;
+    };
+    sel.onchange();
+  }
+  $("#dismiss").onclick = () => dlg.close();
+  approve.onclick = () => {
+    dlg.close();
+    storageResult = "";
+    pending = item.Name;
+    start(move ? "move" : "remove", {
+      Model: item.Name,
+      Store: item.Store,
+      Target: move ? sel.value : "",
+      Digest: item.Digest,
+    });
+  };
+  dlg.showModal();
+}
+$("#preferred").onchange = async (e) => {
+  const value = e.target.value;
+  try {
+    await savePreference(value);
+    preference = value;
+    selectVolume(value);
+    storageResult = "Download preference saved.";
+  } catch (err) {
+    warn(String(err));
+  }
+  renderStorage();
+};
+$("#refreshStorage").onclick = () => {
+  refreshHardware();
+  start("scan");
+};
+$("#storage").onclick = () => {
+  library = true;
+  storagePage = true;
+  storageResult = "";
+  render();
+  refreshHardware();
+  start("scan");
+};
+
 function refreshHardware() {
   $("#rescan").disabled = true;
   $("#pcSummary").textContent = "Checking hardware…";
@@ -112,6 +302,8 @@ function refreshHardware() {
 }
 window.setHardware = (pc) => {
   hardware = pc;
+  defaultDrive = pc?.ModelDrive || "";
+  selectVolume(preference);
   $("#rescan").disabled = false;
   const list = $("#specs");
   list.replaceChildren();
@@ -158,12 +350,42 @@ window.setHardware = (pc) => {
     if (!drive) pair("Model drive", "Unknown");
     pair("Display", Math.round(window.devicePixelRatio * 100) + "% scale");
   } else pair("Status", "Windows hardware details unavailable.");
-  if (library) renderLibrary();
+  if (storagePage) renderStorage();
+  else if (library) renderLibrary();
 };
 $("#rescan").onclick = refreshHardware;
 
 function download(id, size) {
-  rating($("#decision"), size, false, true);
+  const dest = $("#target"),
+    approve = $("#approve");
+  $("#destination").hidden = false;
+  approve.textContent = "Download";
+  driveOptions(dest, preference);
+  let target;
+  dest.onchange = () => {
+    target = resolveDrive(dest.value);
+    const drive = availableDrives().find((d) => d.Drive === target);
+    const insufficient =
+      drive && size && drive.Free < GB(size) * 1e9 + 256 * 2 ** 20;
+    approve.disabled = target === "ollama" ? !online : !drive || !!insufficient;
+    selectVolume(dest.value);
+    rating($("#decision"), size, false, true);
+    selectVolume(preference);
+    add(
+      $("#decision"),
+      "span",
+      insufficient
+        ? "Choose a drive with more free space."
+        : target === "ollama"
+          ? online
+            ? "Uses the current Ollama folder."
+            : "Start Ollama or choose a drive."
+          : drive
+            ? "Downloads to " + drive.Folder
+            : "Drive unavailable. Select another drive.",
+    );
+  };
+  dest.onchange();
   const dialog = $("dialog");
   $("dialog h2").textContent = "Download " + friendlyModel(id) + "?";
   $("dialog p").textContent =
@@ -178,7 +400,7 @@ function download(id, size) {
   $("#approve").onclick = () => {
     dialog.close();
     pending = id;
-    start("pull", { Model: id });
+    start("pull", { Model: id, Store: target });
   };
   dialog.showModal();
 }
@@ -285,7 +507,7 @@ function renderLibrary() {
       }
       sel.title = id;
       btn.textContent = ready ? "Chat" : "Download";
-      btn.disabled = !!job || !online;
+      btn.disabled = !!job || (!online && !availableDrives().length);
       btn.onclick = () =>
         ready
           ? openChat({ ...fresh(), Model: id })
@@ -331,7 +553,7 @@ function renderLibrary() {
     );
     if (custom) {
       const b = add(msg, "button", "Download by tag");
-      b.disabled = !!job || !online;
+      b.disabled = !!job || (!online && !availableDrives().length);
       b.onclick = () => download(raw, "");
     }
   }
@@ -384,11 +606,14 @@ function warn(msg, setup = false) {
 }
 function render() {
   const busy = !!job;
-  $("#library").classList.toggle("current", library);
+  $("#library").classList.toggle("current", library && !storagePage);
+  $("#storage").classList.toggle("current", storagePage);
+  $("#storage").disabled = busy;
+  $("#storagePage").hidden = !storagePage;
   $("#new").classList.toggle("current", !library && !chat.Messages.length);
   $("#back").hidden = !library;
   $("#back").disabled = busy;
-  $("#transfer").hidden = job !== "pull";
+  $("#transfer").hidden = !["pull", "move"].includes(job);
   $("#transfer b").textContent = pending;
   $("#state").textContent =
     job === "scan"
@@ -399,7 +624,7 @@ function render() {
   $("#state").className = online ? "live" : "";
 
   $("#chat").hidden = library;
-  $("#models").hidden = !library;
+  $("#models").hidden = !library || storagePage;
   $("#feed").hidden = !chat.Messages.length;
   $("#welcome").hidden = !!chat.Messages.length;
   if (models.length && !models.includes(chat.Model)) chat.Model = models[0];
@@ -419,7 +644,7 @@ function render() {
   $("#send").textContent = job === "chat" ? "■" : "↑";
   $("#send").ariaLabel = job === "chat" ? "Stop response" : "Send message";
   $("#send").disabled = busy && job !== "chat";
-  $("#cancel").hidden = job !== "pull";
+  $("#cancel").hidden = !["pull", "move"].includes(job);
   const nav = $("nav");
   nav.replaceChildren();
   if (!chats.length) add(nav, "p", "No conversations yet", "fine");
@@ -434,7 +659,8 @@ function render() {
     b.disabled = busy;
     b.onclick = () => openChat(c);
   }
-  if (library) renderLibrary();
+  if (storagePage) renderStorage();
+  else if (library) renderLibrary();
 }
 function bottom() {
   const feed = $("#feed");
@@ -442,6 +668,7 @@ function bottom() {
 }
 function openChat(c) {
   library = false;
+  storagePage = false;
   chat = c;
   $("#feed").replaceChildren();
   $("textarea").value = "";
@@ -466,8 +693,10 @@ async function start(kind, c = {}) {
     window.receive({ Kind: "failed", Text: String(e) });
   }
 }
-window.receive = ({ Kind, Text, Models }) => {
+window.receive = ({ Kind, Text, Models, Items }) => {
   if (Kind === "models") {
+    items = Items || [];
+    if (Text) warn(Text);
     models = Models;
     online = true;
     return;
@@ -491,6 +720,7 @@ window.receive = ({ Kind, Text, Models }) => {
   job = "";
   if (ended === "scan" && Kind === "failed") {
     models = [];
+    items = [];
     online = false;
   }
   if (ended === "chat") {
@@ -504,9 +734,23 @@ window.receive = ({ Kind, Text, Models }) => {
   }
   if (Kind === "failed") warn(Text, !online);
   if (Kind === "stopped") warn("Stopped.");
+  if (ended === "move" || ended === "remove") {
+    storageResult =
+      Kind === "done"
+        ? ended === "move"
+          ? "Model moved and verified."
+          : "Model deleted."
+        : Kind === "stopped"
+          ? "Operation stopped. Check the list below."
+          : Text;
+    refreshHardware();
+    start("scan");
+    return;
+  }
   if (ended === "pull") {
     $("#progress").textContent = "";
     if (Kind === "done") {
+      refreshHardware();
       chosen[pending.split(":")[0]] = pending;
       $("#search").value = pending;
       $("#models").scrollTop = 0;
@@ -531,7 +775,10 @@ function send() {
   persist();
   add($("#feed"), "article", text, "user");
   add($("#feed"), "p", "Generating…", "waiting");
-  start("chat", chat);
+  start("chat", {
+    ...chat,
+    Store: items.find((m) => m.Name === chat.Model)?.Store || "ollama",
+  });
   bottom();
 }
 $("#send").onclick = send;
@@ -545,8 +792,10 @@ $("#new").onclick = () => openChat(fresh());
 $("#back").onclick =
   $("#library").onclick =
   $("#browse").onclick =
-    () => {
-      library = !library;
+    (event) => {
+      library =
+        storagePage && event.currentTarget !== $("#back") ? true : !library;
+      storagePage = false;
       render();
       if (library) {
         $("#search").focus();
@@ -570,6 +819,12 @@ $("#delete").onclick = async () => {
     warn(String(e));
   }
 };
+getPreference()
+  .then((value) => {
+    preference = value;
+    selectVolume(value);
+  })
+  .catch((e) => warn(String(e)));
 loadChats()
   .then((list) => {
     chats = list;

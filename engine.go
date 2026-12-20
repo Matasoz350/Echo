@@ -29,6 +29,7 @@ type conversation struct {
 type event struct {
 	Kind, Text string
 	Models     []string
+	Items      []modelItem
 }
 
 //go:embed catalog.json
@@ -91,7 +92,14 @@ func request(ctx context.Context, path string, payload any) (io.ReadCloser, erro
 		}
 		body = bytes.NewReader(b)
 	}
-	req, e := http.NewRequestWithContext(ctx, method, "http://127.0.0.1:11434/api/"+path, body)
+	if path == "delete" {
+		method = http.MethodDelete
+	}
+	address, _ := ctx.Value(serverKey{}).(string)
+	if address == "" {
+		address = "127.0.0.1:11434"
+	}
+	req, e := http.NewRequestWithContext(ctx, method, "http://"+address+"/api/"+path, body)
 	if e != nil {
 		return nil, e
 	}
@@ -108,7 +116,7 @@ func request(ctx context.Context, path string, payload any) (io.ReadCloser, erro
 	}
 	return r.Body, nil
 }
-func installed(ctx context.Context) ([]string, error) {
+func inventory(ctx context.Context) ([]modelItem, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	b, e := request(ctx, "tags", nil)
@@ -118,21 +126,30 @@ func installed(ctx context.Context) ([]string, error) {
 	defer b.Close()
 	var v struct {
 		Models []struct {
-			Name   string
-			Remote string `json:"remote_model"`
-			Host   string `json:"remote_host"`
+			Name, Digest string
+			Size         int64
+			Remote       string `json:"remote_model"`
+			Host         string `json:"remote_host"`
 		}
 	}
 	if e = json.NewDecoder(b).Decode(&v); e != nil {
 		return nil, e
 	}
-	names := []string{}
+	items := []modelItem{}
 	for _, m := range v.Models {
 		if m.Remote == "" && m.Host == "" && !strings.Contains(strings.ToLower(m.Name), "cloud") {
-			names = append(names, m.Name)
+			items = append(items, modelItem{Name: m.Name, Digest: m.Digest, Size: m.Size})
 		}
 	}
-	return names, nil
+	return items, nil
+}
+func installed(ctx context.Context) ([]string, error) {
+	items, err := inventory(ctx)
+	names := []string{}
+	for _, item := range items {
+		names = append(names, item.Name)
+	}
+	return names, err
 }
 func stream(r io.Reader, pull bool, send func(event)) error {
 	d := json.NewDecoder(r)

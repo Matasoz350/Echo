@@ -30,7 +30,7 @@ var style string
 
 //go:embed logos.svg
 var logos string
-var version = "0.5.0"
+var version = "0.6.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -67,11 +67,24 @@ func main() {
 		return
 	}
 	defer db.Close()
+	stores, err := setupStorage(db, defaultFolder())
+	if err != nil {
+		w.SetHtml("Storage settings could not be opened.")
+		w.Run()
+		return
+	}
+	stores.launch = launchStore
+	stores.checkSpace = driveSpace
+	var tasks sync.WaitGroup
+	defer stores.close()
+	defer tasks.Wait()
 	bind := func(key string, f any) {
 		if e := w.Bind(key, f); e != nil {
 			panic(e)
 		}
 	}
+	bind("getPreference", stores.preference)
+	bind("savePreference", stores.prefer)
 	var scanning sync.Mutex
 	bind("scanHardware", func() {
 		if !scanning.TryLock() {
@@ -95,6 +108,13 @@ func main() {
 	}
 	var mu sync.Mutex
 	var stop context.CancelFunc
+	defer func() {
+		mu.Lock()
+		if stop != nil {
+			stop()
+		}
+		mu.Unlock()
+	}()
 	bind("cancelJob", func() {
 		mu.Lock()
 		defer mu.Unlock()
@@ -102,7 +122,7 @@ func main() {
 			stop()
 		}
 	})
-	bind("startJob", func(kind string, c conversation) bool {
+	bind("startJob", func(kind string, c task) bool {
 		mu.Lock()
 		defer mu.Unlock()
 		if stop != nil {
@@ -110,8 +130,10 @@ func main() {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		stop = cancel
+		tasks.Add(1)
 		go func() {
-			e := run(ctx, kind, c, send)
+			defer tasks.Done()
+			e := stores.run(ctx, kind, c, send)
 			result := event{Kind: "done"}
 			if ctx.Err() != nil {
 				result.Kind = "stopped"

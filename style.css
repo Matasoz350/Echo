@@ -738,3 +738,119 @@ dialog div {
     grid-template-columns: minmax(215px, 1fr) minmax(365px, 1.3fr);
   }
 }
+#storagePage {
+  overflow: auto;
+  scrollbar-width: thin;
+  flex: 1;
+}
+#storage.current {
+  background: var(--pill);
+  color: white;
+}
+.diskLine,
+.storedModel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.storedModel,
+.diskLine:has(h1) {
+  justify-content: space-between;
+}
+#storagePage h2 {
+  font-size: 18px;
+  margin: 32px 0 6px;
+}
+#storagePage button,
+.preference,
+#target {
+  border: 1px solid #333;
+  background: #101010;
+}
+#storagePage button:hover {
+  background: #242424;
+}
+#storagePage .danger {
+  color: #ff8585;
+}
+.preference {
+  margin: 24px 0 10px;
+  padding: 18px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.preference label {
+  font-weight: 600;
+  flex: 1;
+}
+.preference select,
+#target {
+  background: #1b1b1b;
+  max-width: 100%;
+}
+.preference p,
+.storedModel p {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.preference p {
+  width: 100%;
+}
+.disk,
+.storedModel {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.capacity {
+  margin-left: auto;
+  color: #bbb;
+  font-size: 13px;
+}
+.pick {
+  color: #53d995;
+  font-size: 12px;
+}
+.meter {
+  height: 6px;
+  border-radius: 4px;
+  background: #282828;
+  margin-top: 12px;
+  overflow: hidden;
+}
+.meter div {
+  height: 100%;
+  background: #ddd;
+}
+.meter .warning {
+  background: #f3cb58;
+}
+.meter .critical {
+  background: #ff7373;
+}
+#storageResult {
+  color: #ddd;
+  overflow-wrap: anywhere;
+}
+#destination {
+  display: block;
+  margin-top: 16px;
+  font-size: 13px;
+}
+#target {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+#decision {
+  overflow-wrap: anywhere;
+}
+dialog {
+  max-height: 90vh;
+  overflow: auto;
+}

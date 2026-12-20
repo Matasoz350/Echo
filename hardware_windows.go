@@ -18,9 +18,10 @@ type gpuInfo struct {
 	Vendor uint32
 }
 type volumeInfo struct {
-	Drive, Media string
-	Free, Total  uint64
-	Known        bool
+	Drive, Media, Label, Folder string
+	Fixed                       bool
+	Free, Total                 uint64
+	Known                       bool
 }
 type machine struct {
 	CPU            string
@@ -97,7 +98,7 @@ func mediaKind(drive string) string {
 	return "SSD-like"
 }
 
-func modelVolume() string {
+func defaultFolder() string {
 	path := strings.Trim(os.Getenv("OLLAMA_MODELS"), " \"")
 	if path == "" {
 		home, err := os.UserHomeDir()
@@ -107,6 +108,13 @@ func modelVolume() string {
 		path = filepath.Join(home, ".ollama", "models")
 	}
 	if !filepath.IsAbs(path) || strings.HasPrefix(path, `\\`) {
+		return ""
+	}
+	return filepath.Clean(path)
+}
+func modelVolume() string {
+	path := defaultFolder()
+	if path == "" {
 		return ""
 	}
 	// Resolve links to another drive even before the models folder exists.
@@ -140,6 +148,11 @@ func inspectMachine() machine {
 		m.Available = mem.Available
 	}
 	m.GPUs = graphics()
+	m.Drives = volumes()
+	return m
+}
+func volumes() []volumeInfo {
+	drives := []volumeInfo{}
 	mask, _ := windows.GetLogicalDrives()
 	for i := 0; i < 26; i++ {
 		if mask&(1<<i) == 0 {
@@ -148,12 +161,14 @@ func inspectMachine() machine {
 		drive := string(rune('A'+i)) + ":"
 		root, _ := windows.UTF16PtrFromString(drive + `\`)
 		typ := windows.GetDriveType(root)
-		if typ != windows.DRIVE_FIXED && !(typ == windows.DRIVE_REMOVABLE && drive == m.ModelDrive) {
+		if typ != windows.DRIVE_FIXED {
 			continue
 		}
-		v := volumeInfo{Drive: drive, Media: mediaKind(drive)}
+		var label [261]uint16
+		windows.GetVolumeInformation(root, &label[0], 261, nil, nil, nil, nil, 0)
+		v := volumeInfo{Drive: drive, Media: mediaKind(drive), Label: windows.UTF16ToString(label[:]), Folder: managedPath(drive), Fixed: true}
 		v.Known = windows.GetDiskFreeSpaceEx(root, &v.Free, &v.Total, nil) == nil
-		m.Drives = append(m.Drives, v)
+		drives = append(drives, v)
 	}
-	return m
+	return drives
 }

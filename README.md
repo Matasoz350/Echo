@@ -37,3 +37,11 @@ Echo requests per-monitor DPI awareness before creating its window and resizes f
 ## Selecting versions in 0.5.0
 
 The default list shows standard sizes, installed versions and exact tag matches. Turn on Advanced versions to browse every variant. Names describe rough size tiers, not guaranteed performance. The star favors the largest standard download rated green among matching versions. If there is no green choice, it can suggest a small yellow option with space in available RAM and storage. It never stars a red or unrated option. Manual selections and installed versions take priority over automatic selection. Nothing downloads without confirmation.
+
+## Storage in 0.6.0
+
+Open **Storage** in the sidebar. Echo starts with **Ollama default** to preserve your existing setup. Select **Automatic** to preselect the fixed drive with the most free bytes or choose a specific drive. Echo saves this preference locally. Check the destination in the download dialog, where you can override it for one model. The default Ollama folder is controlled by Ollama itself and may differ from Echo's estimate if configured separately.
+
+Drive selections use a per-user folder under Echo Models at the root of the chosen volume. Echo runs the installed Ollama CLI on a separate local port for each managed drive while Echo is open. The standalone Ollama app uses its own folder. Keep Ollama installed and avoid running two copies of Echo. If creating a folder is denied, select another writable drive. No elevation is required by Echo.
+
+Use **Move** for a standard catalog tag. Echo copies layers locally, checks their SHA-256 digests, verifies the destination through Ollama, then asks the source server to remove the original. It won't overwrite a model. Unsupported formats or a custom folder Echo cannot locate may prevent a move. Cancelled or interrupted copies can leave verified layers on the destination. Do not edit the same model in another app during a move. **Delete** removes the selected model from that store and may affect other apps using it. Shared layers can reduce the space reclaimed. Neither action removes chat history.
