@@ -71,7 +71,7 @@ func TestGemmaChat(t *testing.T) {
 				KeepAlive string `json:"keep_alive"`
 				Options   map[string]int
 			}
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Think == nil || *req.Think || req.KeepAlive != "5m" || req.Options["num_ctx"] != 2048 {
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Think == nil || *req.Think || req.KeepAlive != "5m" || req.Options["num_ctx"] != 4096 {
 				t.Fatal(req, err)
 			}
 			data = `{"message":{"thinking":"internal"}}{"message":{"content":"Hello!"},"done":true}`
@@ -94,5 +94,18 @@ func TestSilentTimeout(t *testing.T) {
 	err := chatResponse(context.Background(), map[string]any{}, func(event) {}, 20*time.Millisecond)
 	if err == nil || !strings.Contains(err.Error(), "No reply") {
 		t.Fatal(err)
+	}
+}
+
+func TestResourceBudget(t *testing.T) {
+	for _, size := range []int{20, 1501, 6000, 7000} {
+		c := conversation{Model: "gemma4:26b", Messages: []message{{"user", strings.Repeat("a", size)}}}
+		opt := chatOptions(c, 24)
+		if opt["num_thread"] != 8 || chatOptions(c, 1)["num_thread"] != 1 {
+			t.Fatal(opt)
+		}
+		if (opt["num_ctx"] == 4096) != (size <= 6400) {
+			t.Fatal(opt)
+		}
 	}
 }

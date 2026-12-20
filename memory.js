@@ -1,38 +1,33 @@
 // Only user requests can create a memory. Never parse model output or attachments.
 const receipts = new WeakMap();
-function memoryRequest(text) {
-  const direct = text.match(
-    /^(?:(?:please\s+|(?:can|could|would) you (?:please )?|i want you to )?(?:\/?remember|save (?:this )?to memory|keep in mind|don['’]t forget))\b(?:\s+that\b|\s+this\s*(?=:))?[\s,:–—-]+([\s\S]+)$/i,
-  );
-  if (!direct) {
-    // Limit automatic capture to unambiguous single-sentence preferences.
-    if (
-      $("#autoMemory").checked &&
-      /^(?:I prefer |(?:please )?call me )[^.!?\n]{1,140}[.!]?$/i.test(text) &&
-      !/\b(?:password|secret|pin|token|key|this time|for now|today|don't save|don't remember)\b/i.test(
-        text,
-      )
-    )
-      return text;
-    return "";
-  }
-  const value = direct[1].trim();
-  if (
-    /^(?:when|what|who|how|where|why|if|that|this|me)\b.*\?$/i.test(value) ||
-    /^(?:me|that|this)[.!?]*$/i.test(value)
-  )
-    return "";
-  return value.replace(/\?$/, "").trim();
-}
 function showReceipt(m, node) {
   const r = receipts.get(m);
-  if (!r) return;
+  if (!r) {
+    if (refersToMemory(m.content)) return;
+    const action = add(node, "button", "Save to memory", "saveMemory");
+    action.onclick = () => {
+      action.remove();
+      captureMemory(
+        m,
+        node,
+        memoryRequest(m.content, false) || m.content.trim(),
+      );
+    };
+    return;
+  }
   r.el = add(node, "section", "", "receipt");
   r.el.setAttribute("role", "status");
   paintReceipt(r);
 }
 function paintReceipt(r) {
   r.el.textContent = r.status;
+  if (r.saved || r.status === "Already in memory") {
+    add(r.el, "button", "View").onclick = async () => {
+      personal("list");
+      $("#findNote").value = r.note.slice(0, 40).split("\n")[0];
+      filterMap();
+    };
+  }
   if (r.saved)
     add(r.el, "button", "Undo").onclick = async () => {
       try {
@@ -46,9 +41,15 @@ function paintReceipt(r) {
       }
     };
 }
-function captureMemory(m, node) {
-  const note = memoryRequest(m.content);
-  if (!note) return;
+function captureMemory(
+  m,
+  node,
+  note = memoryRequest(m.content, autoMemory.checked),
+) {
+  if (!note) {
+    showReceipt(m, node);
+    return;
+  }
   const r = { note, status: "Saving to memory…" };
   receipts.set(m, r);
   showReceipt(m, node);
@@ -64,8 +65,20 @@ function captureMemory(m, node) {
       r.status = "Memory not saved · " + String(e);
     }
     paintReceipt(r);
-    if ($("#personal").open) reloadMap(false).catch(noteError);
+    if ($("#personal").open) reloadMap(true).catch(noteError);
   })();
+  return r.pending;
+}
+function memoryFollowUp(messages, text) {
+  const note = previousMemory(messages);
+  if (!note) {
+    warn("No previous message to save in this chat.");
+    return;
+  }
+  // A local action, never a request for the model to invent a confirmation.
+  const node = add($("#feed"), "article", text, "user");
+  captureMemory({ content: text }, node, note);
+  bottom();
 }
 const colors = {
   Personal: "#ddb7a6",

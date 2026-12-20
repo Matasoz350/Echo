@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -231,15 +232,7 @@ func run(ctx context.Context, kind string, c conversation, send func(event)) err
 		}
 		// Keep the loaded model available between turns, including on managed drives.
 		data["keep_alive"] = "5m"
-		if strings.HasPrefix(c.Model, "gemma4:") {
-			n := 0
-			for _, m := range c.Messages {
-				n += len(m.Content)
-			}
-			if n <= 1500 {
-				data["options"] = map[string]int{"num_ctx": 2048}
-			}
-		}
+		data["options"] = chatOptions(c, runtime.NumCPU())
 		return chatResponse(ctx, data, send, 2*time.Minute)
 	default:
 		return errors.New("Unknown operation.")
@@ -260,6 +253,22 @@ func contains(items []string, item string) bool {
 	return false
 }
 
+// Allow room for the Windows UI when model layers run on CPU.
+func chatOptions(c conversation, cpus int) map[string]int {
+	options := map[string]int{"num_thread": max(1, min(8, cpus/2))}
+	if strings.HasPrefix(c.Model, "gemma4:") {
+		n := 0
+		for _, m := range c.Messages {
+			n += len(m.Content)
+		}
+		// Use one size across greetings, memory, hardware and normal follow-ups.
+		if n <= 6400 {
+			options["num_ctx"] = 4096
+		}
+	}
+	return options
+}
+
 // Bound the silent wait for the first visible token, not the full response.
 func chatResponse(parent context.Context, data map[string]any, send func(event), wait time.Duration) error {
 	ctx, cancel := context.WithCancelCause(parent)
@@ -270,12 +279,14 @@ func chatResponse(parent context.Context, data map[string]any, send func(event),
 	body, err := request(ctx, "chat", data)
 	if err == nil {
 		defer body.Close()
+		batch := replyBatch{send: send, interval: 50 * time.Millisecond}
 		err = stream(body, false, func(v event) {
 			if v.Kind == "token" {
 				timer.Stop()
 			}
-			send(v)
+			batch.push(v)
 		})
+		batch.finish()
 	}
 	if context.Cause(ctx) == timeout {
 		return timeout

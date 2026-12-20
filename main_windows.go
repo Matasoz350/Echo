@@ -33,7 +33,10 @@ var logos string
 //go:embed memory.js
 var memoryScript string
 
-var version = "0.9.0"
+//go:embed memory_rules.js
+var memoryRules string
+
+var version = "0.9.1"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -148,6 +151,6 @@ func main() {
 	defer background.shutdown()
 	bind("startJob", background.start)
 	bind("cancelJob", background.cancel)
-	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "/*MEMORY*/", memoryScript, "__VERSION__", version).Replace(page))
+	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "/*MEMORY*/", memoryRules+"\n"+memoryScript, "__VERSION__", version).Replace(page))
 	w.Run()
 }

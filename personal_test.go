@@ -103,3 +103,31 @@ func TestGraph(t *testing.T) {
 		t.Fatal(g, err)
 	}
 }
+
+func TestProfileVisibleAfterRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "history.db")
+	db, err := database(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := "Every time we chat call me River. " + strings.Repeat("I enjoy art. ", 24) + "My main language is Italian."
+	if err = remember(db, profile); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = database(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	g, err := graph(db)
+	if err != nil || len(g.Nodes) != 1 || g.Nodes[0].Note != profile {
+		t.Fatal(g, err)
+	}
+	n, err := notes(db)
+	if err != nil || len(n) != 1 || n[0] != profile {
+		t.Fatal(n, err)
+	}
+}
