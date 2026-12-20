@@ -3,11 +3,11 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -91,11 +91,72 @@ func pointer(ctx context.Context, id string) error {
 	return nil
 }
 
+func confirmAction(ctx context.Context, d *desktopTools, text string) error {
+	p, err := windows.UTF16PtrFromString(text)
+	if err != nil {
+		return err
+	}
+	choice, err := windows.MessageBox(0, p, windows.StringToUTF16Ptr("Echo · Agent Mode"), windows.MB_OKCANCEL|windows.MB_ICONWARNING|windows.MB_DEFBUTTON2|windows.MB_SETFOREGROUND)
+	if err != nil {
+		return err
+	}
+	if choice != 1 || ctx.Err() != nil || !d.enabled.Load() {
+		return errors.New("Cancelled.")
+	}
+	return nil
+}
+func registeredOpen(target string) error {
+	value, err := windows.UTF16PtrFromString(target)
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), value, nil, nil, windows.SW_SHOWNORMAL)
+}
+func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
+	switch s.ID {
+	case "steam":
+		return registeredOpen("steam://open/main")
+	case "cs2":
+		return registeredOpen("steam://rungameid/730")
+	case "shutdown":
+		if err := confirmAction(ctx, d, "Shut down this computer now?\n\nSave your work first. Apps will close and downloads will stop. Click OK to request shutdown or Cancel to keep working."); err != nil {
+			return err
+		}
+		dir, err := windows.GetSystemDirectory()
+		if err != nil {
+			return err
+		}
+		cmd := exec.Command(filepath.Join(dir, "shutdown.exe"), "/s", "/t", "0")
+		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+		return cmd.Run()
+	case "shortcut":
+		var roots []string
+		for _, folder := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Programs, windows.FOLDERID_CommonPrograms} {
+			if root, err := windows.KnownFolderPath(folder, 0); err == nil {
+				roots = append(roots, root)
+			}
+		}
+		path, err := matchShortcut(ctx, roots, s.Name)
+		if err != nil {
+			return err
+		}
+		if err := confirmAction(ctx, d, "Open this Windows Start menu shortcut?\n\n"+path); err != nil {
+			return err
+		}
+		return registeredOpen(path)
+	}
+	return errors.New("Unknown action.")
+}
+
 func windowsDesktop(workspace string) *desktopTools {
 	d := &desktopTools{pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
 	d.execute = func(ctx context.Context, s desktopStep) error {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		switch s.ID {
+		case "steam", "cs2", "shortcut", "shutdown":
+			return extraAction(ctx, d, s)
 		}
 		if s.URL != "" {
 			return openLink(s.URL)
@@ -120,14 +181,24 @@ func windowsDesktop(workspace string) *desktopTools {
 		apps := map[string]string{"calculator": "calc.exe", "notepad": "notepad.exe", "paint": "mspaint.exe"}
 		var args []string
 		if s.ID == "draft" {
-			name := fmt.Sprintf("Echo draft %d.txt", time.Now().UnixNano())
-			if err := createDocument(workspace, name, s.Draft); err != nil {
+			dir := workspace
+			if s.Desktop {
+				folder, err := windows.KnownFolderPath(windows.FOLDERID_Desktop, 0)
+				if err != nil {
+					return err
+				}
+				dir = folder
+			}
+			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if ctx.Err() != nil {
-				return ctx.Err()
+			if err := createDocument(dir, s.Name, s.Draft); err != nil {
+				return err
 			}
-			args = []string{filepath.Join(workspace, name)}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			args = []string{filepath.Join(dir, s.Name)}
 			s.ID = "notepad"
 		}
 		exe, ok := apps[s.ID]

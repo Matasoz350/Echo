@@ -274,7 +274,7 @@ func runTask(ctx context.Context, kind string, t task, s *storage, send func(eve
 			if strings.TrimSpace(draft.String()) == "" || draft.Len() > 1<<20 {
 				return errors.New("No usable draft returned.")
 			}
-			return s.desktop.perform(ctx, []desktopStep{{ID: "draft", Label: "Notepad draft in Echo workspace", Draft: draft.String()}}, send)
+			return s.desktop.perform(ctx, []desktopStep{draftStep(t.Prompt, draft.String())}, send)
 		}
 		return chatResponse(ctx, data, send, 2*time.Minute)
 	default:

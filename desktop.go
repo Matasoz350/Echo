@@ -15,7 +15,8 @@ import (
 // interpret model output as a process name, URL, file path or keystrokes.
 type desktopStep struct {
 	ID, Label, URL string
-	Draft          string
+	Draft, Name    string
+	Desktop        bool
 }
 type desktopTools struct {
 	enabled atomic.Bool
@@ -34,6 +35,8 @@ func named(id, name, link, pattern string) shortcut {
 }
 
 var shortcuts = []shortcut{
+	named("steam", "Steam", "", "steam"),
+	named("cs2", "Counter-Strike 2 via Steam", "", "counter[ -]?strike(?: 2)?|cs ?2"),
 	named("notepad", "Notepad", "", "notepad|text editor|užrašinę"),
 	named("calculator", "Calculator", "", "calculator|calc|skaičiuotuvą"),
 	named("paint", "Paint", "", "paint|drawing app"),
@@ -51,8 +54,7 @@ var shortcuts = []shortcut{
 	named("ollama", "Ollama library", "https://ollama.com/library", "ollama library"),
 }
 var (
-	draftIntent     = regexp.MustCompile("(?i)^(?:(?:can|could|would) you )?(?:please )?(?:(?:draft|write|create|make|compose) .{1,350} (?:in|into|to) (?:a new )?notepad\\b|(?:open|launch) notepad and (?:write|draft|compose) .+)")
-	desktopIntent   = regexp.MustCompile("(?i)^(?:(?:hey |hi )?echo[, ]+)?(?:(?:can|could|would|will) you |i want you to )?(?:please )?(?:open|launch|start|bring up|visit|go to|move|point|position|prepare|set up|create a new tab|atidaryk|paleisk|perkelk|paruošk)\\b")
+	desktopIntent   = regexp.MustCompile("(?i)^(?:(?:hey |hi )?echo[, ]+)?(?:(?:can|could|would|will) you |i want you to )?(?:please )?(?:open|launch|start|run|play|bring up|visit|go to|move|point|position|prepare|set up|create a new tab|atidaryk|paleisk|perkelk|paruošk)\\b")
 	noDesktop       = regexp.MustCompile("(?i)\\b(?:do not|don['’]t|never|instead of|without|avoid|except|unless|if|no|not|neatidaryk|nepaleisk)\\b")
 	webAddress      = regexp.MustCompile("(?i)(?:https://)?(?:[a-z0-9][a-z0-9-]*\\.)+[a-z]{2,}(?:/[a-z0-9/_~-]*)?")
 	mouseRequest    = regexp.MustCompile("(?i)(?:move|point|position|perkelk) (?:the |my |your )?(?:mouse|pointer|cursor|pelę|žymeklį)")
@@ -62,11 +64,10 @@ var (
 
 // Only an explicit desktop request in this turn can grant capabilities.
 // Bind destinations before invoking the model, never from retrieved text.
-func wantsDraft(t task) bool {
-	return t.Agent && draftIntent.MatchString(t.Prompt) && !noDesktop.MatchString(t.Prompt)
-}
-
 func desktopChoices(prompt string) ([]desktopStep, bool) {
+	if powerRequest.MatchString(prompt) {
+		return []desktopStep{{ID: "shutdown", Label: "Confirm Windows shutdown"}}, false
+	}
 	if !desktopIntent.MatchString(prompt) || noDesktop.MatchString(prompt) || len(prompt) > 800 {
 		return nil, false
 	}
@@ -150,6 +151,12 @@ func desktopChoices(prompt string) ([]desktopStep, bool) {
 			}
 		}
 		return steps, true
+	}
+	if len(steps) == 0 {
+		if m := programRequest.FindStringSubmatch(prompt); m != nil {
+			name := strings.TrimSpace(m[1])
+			steps = append(steps, desktopStep{ID: "shortcut", Label: "Start menu · " + name, Name: name})
+		}
 	}
 	return steps, false
 }

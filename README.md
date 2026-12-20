@@ -11,7 +11,7 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Web and Agent Mode in 0.10.0
+## Web and Agent Mode in 0.10.1
 
 Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
 
@@ -23,7 +23,12 @@ Echo sends up to five public search snippets to your local model. It shows the r
 
 ### Agent Mode
 
-No password, shell token or administrator access is needed. When switched on, Echo can perform up to five supported actions per request without another confirmation.
+No password, shell token or administrator access is needed. When switched on, Echo can perform up to five supported actions per request. Shutdown and additional Start menu shortcuts require confirmation.
+
+- “Open Steam and start Counter-Strike 2” sends requests to the registered Steam client. Steam handles sign-in, installation and account permissions. Echo cannot verify that the game finished loading.
+- “Open Visual Studio Code” looks for an exact matching Windows Start menu shortcut. Check the displayed path before confirming. Echo passes no custom arguments.
+- “Write a Python example in Notepad and save it on my Desktop” creates a uniquely named plain text file and opens it in Notepad. Code stays as text. The Desktop may sync through OneDrive.
+- “Shut down my PC” opens a Windows confirmation with Cancel selected. Save work first. Confirming requests immediate shutdown without forcibly closing applications.
 
 - “Open Calculator, Notepad and my Downloads folder” opens named Windows apps and folders. Paint, File Explorer, Desktop folder, Documents and the Echo workspace are also available.
 - “Open GitHub and Wikipedia in new tabs” sends links to the default browser. The browser controls tab and window placement. You can also type a public HTTPS address or use “Open the browser and search for the solar system”. Browser searches send the requested terms to DuckDuckGo even when the separate Web switch is off.
