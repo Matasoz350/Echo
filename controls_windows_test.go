@@ -35,9 +35,10 @@ using System.Windows.Forms;
 public static class EchoControlTest {
  [STAThread] public static void Main(){
   var f = new Form { Text="Echo test window", Width=380, Height=220 };
-  var field = new TextBox { AccessibleName="Search", Left=15, Top=15, Width=220 };
+  var caption = new Label {Text="Search",Left=15, Top=15,Width=70,TabIndex=0};
+  var field = new TextBox { AccessibleName="Search", Left=90, Top=15, Width=220,TabIndex=1 };
   var button = new Button { Text="Check", AccessibleName="Check", Left=15, Top=60 };
-  f.Controls.Add(field); f.Controls.Add(button);
+  f.Controls.Add(caption); f.Controls.Add(field); f.Controls.Add(button);
   button.Click += delegate {File.WriteAllText("result.txt",field.Text);};
   f.Shown += delegate {File.WriteAllText("ready.txt","ready");};
   Application.Run(f);
@@ -68,15 +69,28 @@ public static class EchoControlTest {
 	if waitFile("ready.txt") != "ready" {
 		t.Fatal("fixture did not start")
 	}
+	inspect := func() {
+		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", `
+ Add-Type -AssemblyName UIAutomationClient
+ Add-Type -AssemblyName UIAutomationTypes
+ $win=[System.Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $env:ECHO_FIXTURE_PID).MainWindowHandle)
+ $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$i=$_.Current; Write-Output ("Fixture item "+$i.Name+" / "+$i.AutomationId+" / "+$i.ControlType.Id+" hidden "+$i.IsOffscreen+" enabled "+$i.IsEnabled+" password "+$i.IsPassword)}
+ `)
+		cmd.Env = append(os.Environ(), fmt.Sprintf("ECHO_FIXTURE_PID=%d", fixture.Process.Pid))
+		data, _ := cmd.CombinedOutput()
+		t.Log(string(data))
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	const text = "Žalia + {test} & 12"
 	_, ok, err := interactWindows(ctx, interaction{App: name, Action: "type", Target: "Search", Text: text})
 	if err != nil || !ok {
+		inspect()
 		t.Fatal("type", ok, err)
 	}
 	_, verified, err := interactWindows(ctx, interaction{App: name, Action: "click", Target: "Check"})
 	if err != nil || verified {
+		inspect()
 		t.Fatal("press", verified, err)
 	}
 	if got := waitFile("result.txt"); got != text {

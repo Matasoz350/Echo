@@ -28,18 +28,19 @@ function Get-Controls {
             foreach ($node in $nodes) {
                 try {
                     $info = $node.Current
-                    $kind = $info.ControlType.ProgrammaticName
-                    if ($action -eq 'type' -and $kind -notin @('ControlType.Edit','ControlType.ComboBox','ControlType.Document')) {continue}
+                    $kind = $info.ControlType.Id
+                    if ($action -eq 'type' -and $kind -notin @(50004,50003,50030)) {continue}
                     if ($info.IsOffscreen -or !$info.IsEnabled -or $info.IsPassword) {continue}
                     $label = Normalize-Label $info.Name
                     $id = $info.AutomationId
+                    if (!$label -and $info.LabeledBy) { $label = Normalize-Label $info.LabeledBy.Current.Name }
                     if (($label+' '+$id) -match '(?i)password|passcode|credential|one.time|verification code|credit card|security code|address bar') {continue}
                     $score = 0
                     if ($label -eq $target) {$score=3}
                     elseif ($id -eq $target) {$score=2}
                     elseif ($target -eq 'Search' -and ($label -match '^Search(\s|$)' -or $id -match '^Search(Box|Input|Field|Bar)?$' -or $info.HelpText -match '^Search(\s|$)')) {$score=1}
                     if (!$score) {continue}
-                    if ($kind -eq 'ControlType.Text') {$score-=0.5}
+                    if ($kind -eq 50020) {$score-=0.5}
                     [PSCustomObject]@{Node=$node; Score=$score; Window=$window; Kind=$kind}
                 } catch [System.Windows.Automation.ElementNotAvailableException] {continue}
             }
@@ -90,7 +91,7 @@ for ($depth=0;$depth -lt 2 -and $node -and !$node.Equals($found[0].Window);$dept
         Write-Output 'invoked'
         exit 0
     }
-    if ($node.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit') {
+    if ($node.Current.ControlType.Id -eq 50004) {
         $node.SetFocus()
         if ($node.Current.HasKeyboardFocus) {Write-Output 'focused';exit 0}
         exit 15
