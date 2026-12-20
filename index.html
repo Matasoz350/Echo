@@ -208,8 +208,17 @@
           </p>
         </div>
       </section>
+      <div id="background" hidden>
+        <button id="returnChat" title="Return to the active chat"></button
+        ><button id="stopChat">Stop reply</button>
+      </div>
       <div id="transfer" hidden>
-        <div><b></b><span id="progress" role="status"></span></div>
+        <b></b><span id="progress" role="status"></span>
+        <progress
+          id="downloadBar"
+          aria-label="Current download layer"
+          max="100"
+        ></progress>
         <button id="cancel">Cancel</button>
       </div>
     </main>

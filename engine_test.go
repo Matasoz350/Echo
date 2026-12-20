@@ -42,7 +42,7 @@ func TestStream(t *testing.T) {
 		want       string
 	}{
 		{`{"message":{"content":"hi"}}{"message":{"content":"!"},"done":true}`, false, false, "hi!"},
-		{`{"status":"downloading","total":20,"completed":5}{"status":"success"}`, true, false, "Downloading  25.0%"},
+		{`{"status":"downloading","total":20,"completed":5}{"status":"success"}`, true, false, "Downloading 25.0%"},
 		{`{"error":"disk full"}`, true, true, ""},
 		{`{"message":{"content":"unfinished"}}`, false, true, "unfinished"},
 	} {

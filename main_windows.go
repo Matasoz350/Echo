@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	_ "embed"
 	"encoding/json"
 	"golang.org/x/sys/windows"
@@ -30,7 +29,7 @@ var style string
 
 //go:embed logos.svg
 var logos string
-var version = "0.6.0"
+var version = "0.7.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -75,9 +74,9 @@ func main() {
 	}
 	stores.launch = launchStore
 	stores.checkSpace = driveSpace
-	var tasks sync.WaitGroup
+
 	defer stores.close()
-	defer tasks.Wait()
+
 	bind := func(key string, f any) {
 		if e := w.Bind(key, f); e != nil {
 			panic(e)
@@ -106,49 +105,10 @@ func main() {
 		b, _ := json.Marshal(v)
 		w.Dispatch(func() { w.Eval("window.receive(" + string(b) + ")") })
 	}
-	var mu sync.Mutex
-	var stop context.CancelFunc
-	defer func() {
-		mu.Lock()
-		if stop != nil {
-			stop()
-		}
-		mu.Unlock()
-	}()
-	bind("cancelJob", func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if stop != nil {
-			stop()
-		}
-	})
-	bind("startJob", func(kind string, c task) bool {
-		mu.Lock()
-		defer mu.Unlock()
-		if stop != nil {
-			return false
-		}
-		ctx, cancel := context.WithCancel(context.Background())
-		stop = cancel
-		tasks.Add(1)
-		go func() {
-			defer tasks.Done()
-			e := stores.run(ctx, kind, c, send)
-			result := event{Kind: "done"}
-			if ctx.Err() != nil {
-				result.Kind = "stopped"
-			} else if e != nil {
-				result.Kind = "failed"
-				result.Text = e.Error()
-			}
-			cancel()
-			mu.Lock()
-			stop = nil
-			mu.Unlock()
-			send(result)
-		}()
-		return true
-	})
+	background := &jobs{run: stores.run, send: send}
+	defer background.shutdown()
+	bind("startJob", background.start)
+	bind("cancelJob", background.cancel)
 	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
 	w.Run()
 }

@@ -156,8 +156,8 @@ function selectVolume(value) {
 function renderStorage() {
   const sel = $("#preferred");
   driveOptions(sel, preference);
-  sel.disabled = !!job;
-  $("#refreshStorage").disabled = !!job;
+  sel.disabled = false;
+  $("#refreshStorage").disabled = false;
   $("#storageResult").textContent = storageResult;
   const drives = availableDrives(),
     dest = resolveDrive(preference);
@@ -214,10 +214,11 @@ function renderStorage() {
     const move = add(buttons, "button", "Move"),
       del = add(buttons, "button", "Delete", "danger");
     move.disabled =
+      !!reply ||
       !!job ||
       !drives.some((d) => d.Drive !== item.Store) ||
       !/^[a-z0-9._-]+:[a-z0-9._-]+$/.test(item.Name);
-    del.disabled = !!job;
+    del.disabled = !!reply || !!job;
     move.onclick = () => manageModel(item, true);
     del.onclick = () => manageModel(item, false);
   }
@@ -507,7 +508,8 @@ function renderLibrary() {
       }
       sel.title = id;
       btn.textContent = ready ? "Chat" : "Download";
-      btn.disabled = !!job || (!online && !availableDrives().length);
+      btn.disabled =
+        !ready && (!!job || (!online && !availableDrives().length));
       btn.onclick = () =>
         ready
           ? openChat({ ...fresh(), Model: id })
@@ -605,14 +607,15 @@ function warn(msg, setup = false) {
     add(box, "button", "Get Ollama ↗").onclick = () => getOllama().catch(warn);
 }
 function render() {
-  const busy = !!job;
+  const responding = reply?.owner.ID === chat.ID;
+  updateReply();
   $("#library").classList.toggle("current", library && !storagePage);
   $("#storage").classList.toggle("current", storagePage);
-  $("#storage").disabled = busy;
+
   $("#storagePage").hidden = !storagePage;
   $("#new").classList.toggle("current", !library && !chat.Messages.length);
   $("#back").hidden = !library;
-  $("#back").disabled = busy;
+
   $("#transfer").hidden = !["pull", "move"].includes(job);
   $("#transfer b").textContent = pending;
   $("#state").textContent =
@@ -632,18 +635,19 @@ function render() {
   $("#browse").hidden = !!models.length && !$("aside").hidden;
   $("#compose").hidden = !models.length || !online;
   $("#delete").hidden = library || !chat.Messages.length;
-  for (const id of ["delete", "refresh", "library", "new", "browse"])
-    $("#" + id).disabled = busy;
+  $("#delete").disabled = responding;
+  $("#refresh").disabled = !!job;
   const sel = $("#active");
   sel.hidden = library || !models.length;
-  sel.disabled = busy;
+  sel.disabled = responding;
   sel.replaceChildren();
   for (const name of models)
     add(sel, "option", friendlyModel(name)).value = name;
   sel.value = chat.Model;
-  $("#send").textContent = job === "chat" ? "■" : "↑";
-  $("#send").ariaLabel = job === "chat" ? "Stop response" : "Send message";
-  $("#send").disabled = busy && job !== "chat";
+  $("#send").textContent = responding ? "■" : "↑";
+  $("#send").ariaLabel = responding ? "Stop response" : "Send message";
+  $("#send").disabled =
+    (!!reply && !responding) || ["remove", "move"].includes(job);
   $("#cancel").hidden = !["pull", "move"].includes(job);
   const nav = $("nav");
   nav.replaceChildren();
@@ -656,7 +660,7 @@ function render() {
       c.ID === chat.ID && !library ? "current" : "",
     );
     b.title = b.textContent;
-    b.disabled = busy;
+    b.classList.toggle("running", reply?.owner.ID === c.ID);
     b.onclick = () => openChat(c);
   }
   if (storagePage) renderStorage();
@@ -666,34 +670,132 @@ function bottom() {
   const feed = $("#feed");
   feed.scrollTop = feed.scrollHeight;
 }
+const drafts = new Map();
 function openChat(c) {
+  if (chat.ID !== c.ID) {
+    if ($("textarea").value) drafts.set(chat.ID, $("textarea").value);
+    else drafts.delete(chat.ID);
+    $("textarea").value = drafts.get(c.ID) || "";
+  }
   library = false;
   storagePage = false;
   chat = c;
   $("#feed").replaceChildren();
-  $("textarea").value = "";
   for (const m of c.Messages) add($("#feed"), "article", m.content, m.role);
+  if (reply?.owner.ID === c.ID) {
+    if (reply.text)
+      reply.node = add($("#feed"), "article", reply.text, "assistant");
+    else add($("#feed"), "p", "", "waiting");
+  }
   render();
   bottom();
   $("textarea").focus();
 }
-function persist() {
-  chats = [chat, ...chats.filter((c) => c.ID !== chat.ID)];
-  saveChat(chat).catch((e) => warn("Could not save chat. " + e));
+function persist(owner) {
+  chats = [owner, ...chats.filter((c) => c.ID !== owner.ID)];
+  saveChat(owner).catch((e) => warn("Could not save chat. " + e));
 }
-async function start(kind, c = {}) {
-  if (job) return;
-  job = kind;
-  warn("");
-  $("#progress").textContent = kind === "pull" ? "Preparing download…" : "";
-  render();
-  try {
-    if (!(await startJob(kind, c))) throw Error("Another job is running.");
-  } catch (e) {
-    window.receive({ Kind: "failed", Text: String(e) });
+function updateReply() {
+  const here = reply?.owner.ID === chat.ID;
+  $("#background").hidden = !reply || (!library && here);
+  if (!reply) return;
+  const elapsed = Math.floor((Date.now() - reply.started) / 1000);
+  const phase = reply.text ? "Replying" : reply.phase;
+  $("#returnChat").textContent =
+    reply.owner.Model + " · " + phase + " · " + elapsed + "s";
+  const waiting = $("#feed .waiting");
+  if (here && waiting) {
+    const advice =
+      elapsed < 20
+        ? ""
+        : reply.owner.Model.startsWith("gemma4:26b")
+          ? " — For faster replies, try Gemma 4 12B or E4B."
+          : " — A smaller model may respond faster.";
+    waiting.textContent = phase + " · " + elapsed + "s" + advice;
   }
 }
-window.receive = ({ Kind, Text, Models, Items }) => {
+$("#returnChat").onclick = () => {
+  if (reply) openChat(reply.owner);
+};
+$("#stopChat").onclick = () => cancelJob("chat");
+function setProgress(text, pct) {
+  $("#progress").textContent = text;
+  const meter = $("#downloadBar");
+  if (Number.isFinite(pct)) meter.value = Math.max(0, Math.min(100, pct));
+  else meter.removeAttribute("value");
+}
+async function start(kind, c = {}) {
+  if (kind === "chat") {
+    if (reply || ["move", "remove"].includes(job)) return;
+    reply = {
+      owner: chat,
+      started: Date.now(),
+      text: "",
+      node: null,
+      phase: "Waiting for first words",
+    };
+    reply.timer = setInterval(updateReply, 1000);
+  } else {
+    if (job) return;
+    job = kind;
+    if (kind === "pull") setProgress("Preparing download…", null);
+  }
+  if (kind !== "scan") warn("");
+  render();
+  try {
+    if (!(await startJob(kind, c)))
+      throw Error("This operation conflicts with a running task.");
+  } catch (e) {
+    window.receive({
+      Job: kind,
+      ChatID: c.ID,
+      Kind: "failed",
+      Text: String(e),
+    });
+  }
+}
+function onReply({ Kind, Text, ChatID }) {
+  if (!reply || reply.owner.ID !== ChatID) return;
+  if (Kind === "phase") {
+    reply.phase = Text;
+    updateReply();
+    return;
+  }
+  const here = reply.owner.ID === chat.ID;
+  const feed = $("#feed");
+  if (Kind === "token") {
+    reply.text += Text;
+    if (here) {
+      const follow =
+        feed.scrollHeight - feed.scrollTop - feed.clientHeight < 70;
+      if (!reply.node) {
+        feed.querySelector(".waiting")?.remove();
+        reply.node = add(feed, "article", "", "assistant");
+      }
+      reply.node.append(document.createTextNode(Text));
+      if (follow) bottom();
+    }
+    return;
+  }
+  clearInterval(reply.timer);
+  if (here) feed.querySelector(".waiting")?.remove();
+  if (reply.text) {
+    reply.owner.Messages.push({ role: "assistant", content: reply.text });
+    persist(reply.owner);
+  } else if (Kind === "done")
+    warn("The model returned an empty reply. Try another prompt.");
+  if (Kind === "failed") warn(reply.owner.Model + " — " + Text);
+  if (Kind === "stopped") warn("Reply stopped.");
+  reply = null;
+  render();
+}
+window.receive = (v) => {
+  const { Job, Kind, Text, Models, Items, Percent } = v;
+  if (Job === "chat") {
+    onReply(v);
+    return;
+  }
+  if (Job !== job) return;
   if (Kind === "models") {
     items = Items || [];
     if (Text) warn(Text);
@@ -702,38 +804,20 @@ window.receive = ({ Kind, Text, Models, Items }) => {
     return;
   }
   if (Kind === "progress") {
-    $("#progress").textContent = Text;
-    return;
-  }
-  if (Kind === "token") {
-    const feed = $("#feed"),
-      follow = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 70;
-    if (!reply) {
-      feed.querySelector(".waiting")?.remove();
-      reply = add(feed, "article", "", "assistant");
-    }
-    reply.append(document.createTextNode(Text));
-    if (follow) bottom();
+    setProgress(Text, Percent);
     return;
   }
   const ended = job;
   job = "";
   if (ended === "scan" && Kind === "failed") {
-    models = [];
-    items = [];
-    online = false;
-  }
-  if (ended === "chat") {
-    if (reply) {
-      chat.Messages.push({ role: "assistant", content: reply.textContent });
-      reply = null;
-      persist();
-    } else if (Kind === "done")
-      warn("The model returned an empty reply. Try another prompt.");
-    $("#feed").querySelector(".waiting")?.remove();
+    if (!reply) {
+      models = [];
+      items = [];
+      online = false;
+    }
   }
   if (Kind === "failed") warn(Text, !online);
-  if (Kind === "stopped") warn("Stopped.");
+  if (Kind === "stopped") warn("Operation stopped.");
   if (ended === "move" || ended === "remove") {
     storageResult =
       Kind === "done"
@@ -748,14 +832,12 @@ window.receive = ({ Kind, Text, Models, Items }) => {
     return;
   }
   if (ended === "pull") {
-    $("#progress").textContent = "";
+    setProgress("", null);
+    refreshHardware();
     if (Kind === "done") {
-      refreshHardware();
-      chosen[pending.split(":")[0]] = pending;
-      $("#search").value = pending;
-      $("#models").scrollTop = 0;
-      $("#size").value = "99999";
-      $("#filters button").click();
+      // Never change a search, selected variant or active page on completion.
+      if (!chosen[pending.split(":")[0]])
+        chosen[pending.split(":")[0]] = pending;
       start("scan");
       return;
     }
@@ -763,18 +845,20 @@ window.receive = ({ Kind, Text, Models, Items }) => {
   render();
 };
 function send() {
-  if (job === "chat") {
-    cancelJob();
+  if (reply) {
+    if (reply.owner.ID === chat.ID) cancelJob("chat");
     return;
   }
   const input = $("textarea"),
     text = input.value.trim();
-  if (!text || !online || job || !chat.Model) return;
+  if (!text || !online || ["remove", "move"].includes(job) || !chat.Model)
+    return;
   input.value = "";
+  drafts.delete(chat.ID);
   chat.Messages.push({ role: "user", content: text });
-  persist();
+  persist(chat);
   add($("#feed"), "article", text, "user");
-  add($("#feed"), "p", "Generating…", "waiting");
+  add($("#feed"), "p", "", "waiting");
   start("chat", {
     ...chat,
     Store: items.find((m) => m.Name === chat.Model)?.Store || "ollama",
@@ -785,7 +869,7 @@ $("#send").onclick = send;
 $("textarea").onkeydown = (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    if (!job) send();
+    if (!reply) send();
   }
 };
 $("#new").onclick = () => openChat(fresh());
@@ -803,7 +887,7 @@ $("#back").onclick =
       } else $("textarea").focus();
     };
 $("#refresh").onclick = () => start("scan");
-$("#cancel").onclick = () => cancelJob();
+$("#cancel").onclick = () => cancelJob(job);
 $("#active").onchange = (e) => {
   chat.Model = e.target.value;
   showModel();
@@ -814,7 +898,9 @@ $("#delete").onclick = async () => {
   try {
     await removeChat(id);
     chats = chats.filter((c) => c.ID !== id);
-    openChat(fresh());
+    if (chat.ID === id) openChat(fresh());
+    else render();
+    drafts.delete(id);
   } catch (e) {
     warn(String(e));
   }

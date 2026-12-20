@@ -27,9 +27,11 @@ type conversation struct {
 	Messages []message
 }
 type event struct {
-	Kind, Text string
-	Models     []string
-	Items      []modelItem
+	Job, ChatID string
+	Percent     *float64 `json:",omitempty"`
+	Kind, Text  string
+	Models      []string
+	Items       []modelItem
 }
 
 //go:embed catalog.json
@@ -152,12 +154,13 @@ func installed(ctx context.Context) ([]string, error) {
 	return names, err
 }
 func stream(r io.Reader, pull bool, send func(event)) error {
+	thinking := false
 	d := json.NewDecoder(r)
 	for {
 		var v struct {
 			Error, Status    string
 			Completed, Total int64
-			Message          message
+			Message          struct{ Content, Thinking string }
 			Done             bool
 		}
 		if e := d.Decode(&v); e != nil {
@@ -173,12 +176,18 @@ func stream(r io.Reader, pull bool, send func(event)) error {
 			if v.Status == "success" {
 				return nil
 			}
-			s := v.Status
+			progress := event{Kind: "progress", Text: v.Status}
 			if v.Total > 0 {
-				s = fmt.Sprintf("Downloading  %.1f%%", 100*float64(v.Completed)/float64(v.Total))
+				pct := 100 * float64(min(v.Total, max(int64(0), v.Completed))) / float64(v.Total)
+				progress.Text = fmt.Sprintf("Downloading %.1f%%", pct)
+				progress.Percent = &pct
 			}
-			send(event{Kind: "progress", Text: s})
+			send(progress)
 		} else {
+			if v.Message.Thinking != "" && !thinking {
+				thinking = true
+				send(event{Kind: "phase", Text: "Thinking"})
+			}
 			if v.Message.Content != "" {
 				send(event{Kind: "token", Text: v.Message.Content})
 			}
@@ -214,9 +223,21 @@ func run(ctx context.Context, kind string, c conversation, send func(event)) err
 			return errors.New("Enter a message.")
 		}
 		data["messages"] = c.Messages
-		if strings.HasPrefix(c.Model, "qwen3:") {
+		if strings.HasPrefix(c.Model, "qwen3:") || strings.HasPrefix(c.Model, "gemma4:") {
 			data["think"] = false
 		}
+		// Keep the loaded model available between turns, including on managed drives.
+		data["keep_alive"] = "5m"
+		if strings.HasPrefix(c.Model, "gemma4:") {
+			n := 0
+			for _, m := range c.Messages {
+				n += len(m.Content)
+			}
+			if n <= 1500 {
+				data["options"] = map[string]int{"num_ctx": 2048}
+			}
+		}
+		return chatResponse(ctx, data, send, 2*time.Minute)
 	default:
 		return errors.New("Unknown operation.")
 	}
@@ -234,4 +255,27 @@ func contains(items []string, item string) bool {
 		}
 	}
 	return false
+}
+
+// Bound the silent wait for the first visible token, not the full response.
+func chatResponse(parent context.Context, data map[string]any, send func(event), wait time.Duration) error {
+	ctx, cancel := context.WithCancelCause(parent)
+	defer cancel(nil)
+	timeout := errors.New("No reply arrived in time. Stop other GPU tasks or try a smaller model rated Good fit.")
+	timer := time.AfterFunc(wait, func() { cancel(timeout) })
+	defer timer.Stop()
+	body, err := request(ctx, "chat", data)
+	if err == nil {
+		defer body.Close()
+		err = stream(body, false, func(v event) {
+			if v.Kind == "token" {
+				timer.Stop()
+			}
+			send(v)
+		})
+	}
+	if context.Cause(ctx) == timeout {
+		return timeout
+	}
+	return err
 }

@@ -45,3 +45,9 @@ Open **Storage** in the sidebar. Echo starts with **Ollama default** to preserve
 Drive selections use a per-user folder under Echo Models at the root of the chosen volume. Echo runs the installed Ollama CLI on a separate local port for each managed drive while Echo is open. The standalone Ollama app uses its own folder. Keep Ollama installed and avoid running two copies of Echo. If creating a folder is denied, select another writable drive. No elevation is required by Echo.
 
 Use **Move** for a standard catalog tag. Echo copies layers locally, checks their SHA-256 digests, verifies the destination through Ollama, then asks the source server to remove the original. It won't overwrite a model. Unsupported formats or a custom folder Echo cannot locate may prevent a move. Cancelled or interrupted copies can leave verified layers on the destination. Do not edit the same model in another app during a move. **Delete** removes the selected model from that store and may affect other apps using it. Shared layers can reduce the space reclaimed. Neither action removes chat history.
+
+## Background work in 0.7.0
+
+Keep Echo open while using the library, storage page, history or another conversation. One reply can stream alongside one download. The background chat strip returns to the original conversation. Stop reply and Cancel download are independent. Model moves and deletions require idle tasks. The download meter follows the current layer reported by Ollama, so a new layer can start at zero. Preparation and verification have no percentage.
+
+Echo requests direct replies on Gemma 4 and Qwen 3 and asks Ollama to retain a loaded model for five minutes. Gemma 4 starts with a 2,048-token context for short chats (up to 1,500 bytes of message text), then uses Ollama's default as the conversation grows. The two-minute first-response timeout ends when visible text starts. Very large models can still take time to load or use CPU memory.

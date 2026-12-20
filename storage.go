@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -39,10 +40,11 @@ func (e endpoint) alive() bool {
 }
 
 type storage struct {
-	db         *sql.DB
-	endpoints  map[string]endpoint
-	launch     func(context.Context, string, bool) (endpoint, error)
-	checkSpace func(string, int64) error
+	endpointsMu sync.Mutex
+	db          *sql.DB
+	endpoints   map[string]endpoint
+	launch      func(context.Context, string, bool) (endpoint, error)
+	checkSpace  func(string, int64) error
 }
 
 var drivePattern = regexp.MustCompile(`^[A-Z]:$`)
@@ -68,6 +70,8 @@ func (s *storage) prefer(v string) error {
 	return e
 }
 func (s *storage) open(ctx context.Context, key string, create bool) (endpoint, error) {
+	s.endpointsMu.Lock()
+	defer s.endpointsMu.Unlock()
 	if ep, ok := s.endpoints[key]; ok {
 		if ep.alive() {
 			return ep, nil
