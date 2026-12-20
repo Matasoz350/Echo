@@ -9,7 +9,33 @@ Windows x64 desktop client for local Ollama chat. This is a portable preview.
 
 Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet access and several GB of space. Use local models only. For stricter offline operation, disable Ollama cloud features in Ollama. Echo stores chats in an unencrypted SQLite database at %LOCALAPPDATA%\Echo\echo.db. Models are managed by Ollama. Share only the clean distribution ZIP, never your data directory.
 
-This preview supports text conversations. It does not execute commands, control your desktop or automatically install updates. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
+This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
+
+## Web and Agent Mode in 0.10.0
+
+Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
+
+### Web
+
+Turn on Web to look up each message, or type `/search How hot is Venus?` for a single search. The text of the current search goes to DuckDuckGo, which receives the request from your computer. Echo excludes earlier chat history, saved notes, attachments and PC details from that request. Leave personal information out of searches. Direct memory saves and standalone desktop actions skip the lookup.
+
+Echo sends up to five public search snippets to your local model. It shows the result links below the answer and stores the titles and links with chat history. Check the links for important answers. Snippets can be incomplete, citation numbers can be wrong and the service may block automated searches. Echo shows an error when the service provides no usable results. It never gives search results permission to run desktop actions.
+
+### Agent Mode
+
+No password, shell token or administrator access is needed. When switched on, Echo can perform up to five supported actions per request without another confirmation.
+
+- “Open Calculator, Notepad and my Downloads folder” opens named Windows apps and folders. Paint, File Explorer, Desktop folder, Documents and the Echo workspace are also available.
+- “Open GitHub and Wikipedia in new tabs” sends links to the default browser. The browser controls tab and window placement. You can also type a public HTTPS address or use “Open the browser and search for the solar system”. Browser searches send the requested terms to DuckDuckGo even when the separate Web switch is off.
+- “Move my mouse to the top right” moves the pointer on the primary screen. Move the mouse yourself to interrupt.
+- “Set up a math study session” asks the local model to choose up to three approved offline apps or folders. Name the apps directly if your model cannot choose.
+- “Write a packing checklist in Notepad” creates a new text file in %LOCALAPPDATA%\Echo\Workspace after a complete answer and asks Windows to open it. This explicit action skips the manual file preview. Files are never overwritten.
+
+Stop or disable Agent Mode to cancel the remaining actions. Press Esc during a desktop sequence even if a different app has focus. This does not undo actions already completed. The log shows requests accepted by Windows. Echo cannot read the screen, click controls, send arbitrary keystrokes, run shell commands or verify the final state of another app.
+
+### Automatic memory
+
+The per-message save button is gone. For personal statements, Echo can ask the local model which parts of your latest message are worth remembering. The model picks from text you supplied. It cannot add text from assistant messages, search results or attachments. Selection adds a short local model request, and results vary across models. A receipt appears when new facts are saved. Use View to see bubbles and Undo to remove the new entries. Disable Automatic memory in Memory & PC to keep just explicit memory requests and manual entries. Avoid sharing secrets.
 
 ## Build
 
@@ -58,8 +84,8 @@ Echo splits saved paragraphs into editable facts locally. For example, “I enjo
 
 On first launch Echo splits existing compound notes in the local database. The first new fact keeps the old position and manual links. If there is no room to expand a note, the original stays intact. The chat transcript is unchanged.
 
-- Type “Remember that I prefer short answers” in chat. Echo saves the note before requesting the reply and shows an inline receipt with Undo. Auto-save also recognizes short “I prefer” statements and full introductions beginning with “Call me” or “Every time you chat with me call me”. Switch it off in Memory & PC to save only direct requests and manual entries. Recognition uses English phrase patterns. Only typed user text triggers a save.
-- In 0.9.1 use **Save to memory** below your own earlier message to save it without retyping. A follow-up such as “add these things to memories” saves the preceding user message directly, skipping model responses and repeated save commands. This local action stays out of the conversation history. Look for **Added to memory** or **Already in memory** and click **View** to verify. The model cannot write notes itself.
+- Type “Remember that I prefer short answers” in chat. Echo saves the note before requesting the reply and shows an inline receipt with Undo. Automatic memory also recognizes short “I prefer” statements and full introductions beginning with “Call me” or “Every time you chat with me call me”. Switch it off in Memory & PC to save only direct requests and manual entries. Recognition uses English phrase patterns. Only typed user text triggers a save.
+- A follow-up such as “add these things to memories” saves the preceding user message directly, skipping model responses and repeated save commands. This local action stays out of the conversation history. Look for **Added to memory** or **Already in memory** and click **View** to verify. Echo writes and verifies the selected facts locally.
 - Memory & PC opens a graph. Drag dots, pan, zoom or click Fit. Dotted lines show automatic groups based on keywords. Select a dot to edit, change group, forget or add solid links. List view lets you search and read long entries. The map starts with your existing notes. Graph layout and links are for organization only.
 - Each memory can have 600 characters, with 3,600 total. All local models receive saved notes. Avoid passwords or keys. Notes are stored in the unencrypted local chat database. Forget and Undo leave chat history and in-flight requests intact.
 - Share PC specs includes the latest hardware scan in chat requests until you turn it off or exit Echo. Sharing starts off. Use the model library to refresh the scan.

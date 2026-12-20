@@ -19,8 +19,9 @@ import (
 )
 
 type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role    string       `json:"role"`
+	Content string       `json:"content"`
+	Sources []sourceLink `json:"sources,omitempty"`
 }
 type conversation struct {
 	ID       string
@@ -33,6 +34,8 @@ type event struct {
 	Kind, Text  string
 	Models      []string
 	Items       []modelItem
+	Sources     []sourceLink `json:",omitempty"`
+	Facts       *factResult  `json:",omitempty"`
 }
 
 //go:embed catalog.json
@@ -205,6 +208,10 @@ func stream(r io.Reader, pull bool, send func(event)) error {
 	}
 }
 func run(ctx context.Context, kind string, c conversation, send func(event)) error {
+	return runTask(ctx, kind, task{conversation: c}, nil, send)
+}
+func runTask(ctx context.Context, kind string, t task, s *storage, send func(event)) error {
+	c := t.conversation
 	if kind == "scan" {
 		names, e := installed(ctx)
 		if e == nil {
@@ -229,13 +236,46 @@ func run(ctx context.Context, kind string, c conversation, send func(event)) err
 		if len(c.Messages) == 0 {
 			return errors.New("Enter a message.")
 		}
-		data["messages"] = c.Messages
+		if s != nil && (t.Web || t.Agent || t.AutoRemember) {
+			handled, err := s.assist(ctx, t, send)
+			if handled || err != nil {
+				return err
+			}
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// Source buttons persist in Echo, separately from model-readable messages.
+		messages := make([]message, len(c.Messages))
+		for i, m := range c.Messages {
+			messages[i] = message{Role: m.Role, Content: m.Content}
+		}
+		data["messages"] = messages
 		if strings.HasPrefix(c.Model, "qwen3:") || strings.HasPrefix(c.Model, "gemma4:") {
 			data["think"] = false
 		}
 		// Keep the loaded model available between turns, including on managed drives.
 		data["keep_alive"] = "5m"
 		data["options"] = chatOptions(c, runtime.NumCPU())
+		if s != nil && wantsDraft(t) {
+			var draft strings.Builder
+			err := chatResponse(ctx, data, func(e event) {
+				if e.Kind == "token" && draft.Len() <= 1<<20 {
+					draft.WriteString(e.Text)
+				}
+				send(e)
+			}, 2*time.Minute)
+			if err != nil {
+				return err
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if strings.TrimSpace(draft.String()) == "" || draft.Len() > 1<<20 {
+				return errors.New("No usable draft returned.")
+			}
+			return s.desktop.perform(ctx, []desktopStep{{ID: "draft", Label: "Notepad draft in Echo workspace", Draft: draft.String()}}, send)
+		}
 		return chatResponse(ctx, data, send, 2*time.Minute)
 	default:
 		return errors.New("Unknown operation.")

@@ -1264,10 +1264,105 @@ dialog {
 #autoMemory {
   vertical-align: middle;
 }
-.saveMemory {
+.contextRow {
+  flex-wrap: wrap;
+}
+.contextRow .modeSwitch {
+  gap: 9px;
+}
+.modeSwitch span {
+  display: block;
+  width: 25px;
+  height: 14px;
+  border-radius: 20px;
+  background: #444;
+  padding: 2px;
+}
+.modeSwitch span:before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 100%;
+  background: #ddd;
+}
+.modeSwitch[aria-checked="true"] span {
+  background: #9cd9b2;
+}
+.modeSwitch[aria-checked="true"] span:before {
+  transform: translateX(11px);
+  background: #101010;
+}
+.contextRow .modeSwitch[aria-checked="true"] {
+  color: #fff;
+  border-color: #494949;
+}
+#toolInfo {
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+#toolHint {
   font-size: 12px;
+  color: #b8b8b8;
+  margin: 8px 0 10px;
+}
+#toolHelp {
+  width: min(500px, 92%);
+}
+#toolHelp p,
+#toolHelp li {
+  font-size: 13px;
+  color: #bbb;
+  line-height: 1.55;
+}
+#toolHelp li {
+  margin: 6px 0;
+}
+#toolHelp h3 {
+  margin-bottom: 0;
+}
+#toolHelp div {
+  justify-content: flex-end;
+}
+.sourceList {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  display: grid;
+  gap: 3px;
+  white-space: normal;
+}
+.sourceList button {
+  padding: 6px 8px;
+  display: flex;
+  justify-content: flex-start;
+  font-size: 12px;
+  min-width: 0;
+  text-align: left;
+  gap: 9px;
+}
+.sourceList button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sourceList button b {
   color: #aaa;
-  margin-top: 10px;
-  padding: 4px 8px;
-  border: 1px solid #252525;
+  font-weight: 400;
+  flex-shrink: 0;
+  max-width: 36%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sourceList button:hover b {
+  color: #fff;
+}
+@media (max-width: 820px) {
+  .contextRow {
+    gap: 5px;
+  }
+  .contextRow button {
+    padding: 7px;
+  }
 }

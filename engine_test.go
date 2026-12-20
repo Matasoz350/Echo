@@ -16,11 +16,11 @@ func TestHistory(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	c := conversation{"1", "gemma3:4b", []message{{"user", "Labas!"}}}
+	c := conversation{"1", "gemma3:4b", []message{{Role: "user", Content: "Labas!"}}}
 	if e = save(db, c); e != nil {
 		t.Fatal(e)
 	}
-	c.Messages = append(c.Messages, message{"assistant", "Sveiki!"})
+	c.Messages = append(c.Messages, message{Role: "assistant", Content: "Sveiki!"})
 	if e = save(db, c); e != nil {
 		t.Fatal(e)
 	}
@@ -72,7 +72,7 @@ func TestLocalChat(t *testing.T) {
 	})}
 	for _, name := range []string{"remote", "x:cloud", "missing", "gemma3:4b"} {
 		var got string
-		e := run(context.Background(), "chat", conversation{"1", name, []message{{"user", "Test"}}}, func(v event) { got += v.Text })
+		e := run(context.Background(), "chat", conversation{"1", name, []message{{Role: "user", Content: "Test"}}}, func(v event) { got += v.Text })
 		if name == "gemma3:4b" {
 			if e != nil || got != "OK" {
 				t.Fatal(e, got)

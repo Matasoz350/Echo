@@ -79,7 +79,7 @@ func TestGemmaChat(t *testing.T) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(data))}, nil
 	})}
 	var got []event
-	err := run(context.Background(), "chat", conversation{"id", "gemma4:26b", []message{{"user", "Hello"}}}, func(e event) { got = append(got, e) })
+	err := run(context.Background(), "chat", conversation{"id", "gemma4:26b", []message{{Role: "user", Content: "Hello"}}}, func(e event) { got = append(got, e) })
 	if err != nil || len(got) != 2 || got[0].Text != "Thinking" || got[1].Text != "Hello!" {
 		t.Fatal(err, got)
 	}
@@ -99,7 +99,7 @@ func TestSilentTimeout(t *testing.T) {
 
 func TestResourceBudget(t *testing.T) {
 	for _, size := range []int{20, 1501, 6000, 7000} {
-		c := conversation{Model: "gemma4:26b", Messages: []message{{"user", strings.Repeat("a", size)}}}
+		c := conversation{Model: "gemma4:26b", Messages: []message{{Role: "user", Content: strings.Repeat("a", size)}}}
 		opt := chatOptions(c, 24)
 		if opt["num_thread"] != 8 || chatOptions(c, 1)["num_thread"] != 1 {
 			t.Fatal(opt)

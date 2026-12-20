@@ -19,7 +19,9 @@ type modelItem struct {
 }
 type task struct {
 	conversation
-	Store, Target, Digest string
+	Store, Target, Digest    string
+	Prompt                   string
+	Web, Agent, AutoRemember bool
 }
 type endpoint struct {
 	address, folder string
@@ -40,6 +42,7 @@ func (e endpoint) alive() bool {
 }
 
 type storage struct {
+	desktop     *desktopTools
 	endpointsMu sync.Mutex
 	db          *sql.DB
 	endpoints   map[string]endpoint
@@ -212,7 +215,7 @@ func (s *storage) run(ctx context.Context, kind string, t task, send func(event)
 	source := src.context(ctx)
 	switch kind {
 	case "pull", "chat":
-		return run(source, kind, t.conversation, send)
+		return runTask(source, kind, t, s, send)
 	case "remove":
 		return removeModel(source, t.Model, t.Digest)
 	case "move":

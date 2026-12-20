@@ -105,6 +105,33 @@
         </div>
         <div id="compose" hidden>
           <div class="contextRow">
+            <button
+              type="button"
+              class="modeSwitch"
+              id="webMode"
+              role="switch"
+              aria-checked="false"
+              title="Search DuckDuckGo with each question"
+            >
+              Web<span></span>
+            </button>
+            <button
+              type="button"
+              class="modeSwitch"
+              id="agentMode"
+              role="switch"
+              aria-checked="false"
+              title="Allow supported Windows actions until turned off or Echo closes"
+            >
+              Agent Mode<span></span>
+            </button>
+            <button
+              id="toolInfo"
+              aria-label="About Web and Agent Mode"
+              title="Examples and permissions"
+            >
+              ?
+            </button>
             <button id="attach">＋ Attach text</button
             ><input
               id="attachment"
@@ -113,6 +140,7 @@
               accept=".txt,.md,.json,.csv,.log"
             /><button id="pcChip" hidden>PC specs on</button>
           </div>
+          <div id="toolHint" hidden role="status"></div>
           <div class="box">
             <textarea
               rows="2"
@@ -264,9 +292,9 @@
             placeholder="Search memories"
             aria-label="Search memories"
           /><label
-            title="Save short I prefer statements and full introductions beginning with Call me or Every time you chat with me call me. Direct Remember requests always save."
-            ><input type="checkbox" id="autoMemory" disabled /> Auto-save
-            introductions &amp; preferences</label
+            title="Let the local model select lasting facts from your messages. Explicit Remember requests still work when off."
+            ><input type="checkbox" id="autoMemory" disabled /> Automatic
+            memory</label
           ><button id="newNote" class="accent">＋ New memory</button>
         </div>
         <section id="mapStage">
@@ -352,6 +380,41 @@
         <button id="discard">Close</button
         ><button id="write" class="accent">Create file</button>
       </div>
+    </dialog>
+    <dialog id="toolHelp" aria-labelledby="helpTitle">
+      <h2 id="helpTitle">Web &amp; Agent Mode</h2>
+      <p>
+        Both switches start off and apply across chats until you switch them off
+        or close Echo.
+      </p>
+      <h3>Web</h3>
+      <p>
+        Search DuckDuckGo with the text of each question. Keep personal details
+        out of searches. Chat history, attachments, saved memories and hardware
+        details stay out of the search request. Use <b>/search</b> for a single
+        lookup.
+      </p>
+      <h3>Agent Mode</h3>
+      <p>
+        Run up to five actions in sequence with no extra confirmation. Press
+        <b>Esc</b> during the sequence or use Stop to cancel remaining actions.
+        Apps and tabs already opened stay open.
+      </p>
+      <ul>
+        <li>Open Notepad, Calculator and Paint</li>
+        <li>Set up a math study session</li>
+        <li>Write a packing checklist in Notepad</li>
+        <li>Open GitHub and Wikipedia in new tabs</li>
+        <li>Open my Downloads folder and move the cursor to the center</li>
+      </ul>
+      <p>
+        An explicit Notepad writing request creates a new text file in the Echo
+        workspace. Browser requests use your default browser. You can also name
+        a public site such as example.org. Echo can open File Explorer, Desktop,
+        Documents, Downloads and the Echo workspace. It cannot see the screen,
+        click, type into apps or execute shell commands.
+      </p>
+      <div><button id="closeHelp" class="accent">Got it</button></div>
     </dialog>
     <script type="application/json" id="catalog">
       /*CATALOG*/

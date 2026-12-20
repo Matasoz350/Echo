@@ -36,7 +36,7 @@ var memoryScript string
 //go:embed memory_rules.js
 var memoryRules string
 
-var version = "0.9.2"
+var version = "0.10.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -131,12 +131,7 @@ func main() {
 		if err := os.MkdirAll(folder, 0700); err != nil {
 			return err
 		}
-		cmd := exec.Command(filepath.Join(os.Getenv("WINDIR"), "explorer.exe"), folder)
-		if err := cmd.Start(); err != nil {
-			return err
-		}
-		go cmd.Wait()
-		return nil
+		return openFolder(folder)
 	})
 	bind("loadChats", func() ([]conversation, error) { return history(db) })
 	bind("saveChat", func(c conversation) error { return save(db, c) })
@@ -148,7 +143,15 @@ func main() {
 		b, _ := json.Marshal(v)
 		w.Dispatch(func() { w.Eval("window.receive(" + string(b) + ")") })
 	}
+	stores.desktop = windowsDesktop(folder)
 	background := &jobs{run: stores.run, send: send}
+	bind("enableDesktop", func(on bool) {
+		stores.desktop.enabled.Store(on)
+		if !on {
+			background.cancel("chat")
+		}
+	})
+	bind("openSource", openLink)
 	defer background.shutdown()
 	bind("startJob", background.start)
 	bind("cancelJob", background.cancel)

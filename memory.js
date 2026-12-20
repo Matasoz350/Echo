@@ -2,24 +2,13 @@
 const receipts = new WeakMap();
 function showReceipt(m, node) {
   const r = receipts.get(m);
-  if (!r) {
-    if (refersToMemory(m.content)) return;
-    const action = add(node, "button", "Save to memory", "saveMemory");
-    action.onclick = () => {
-      action.remove();
-      captureMemory(
-        m,
-        node,
-        memoryRequest(m.content, false) || m.content.trim(),
-      );
-    };
-    return;
-  }
+  if (!r) return;
   r.el = add(node, "section", "", "receipt");
   r.el.setAttribute("role", "status");
   paintReceipt(r);
 }
 function paintReceipt(r) {
+  if (!r.el) return;
   r.el.textContent = r.status;
   if (r.ids?.length) {
     add(r.el, "button", "View").onclick = () => personal("graph", r.ids);
@@ -38,30 +27,29 @@ function paintReceipt(r) {
       }
     };
 }
+function memoryResult(r, { Added, IDs }) {
+  r.ids = IDs;
+  r.added = Added;
+  r.saved = Added.length > 0;
+  r.status =
+    Added.length === 0
+      ? "Already in memory"
+      : Added.length === 1
+        ? "✓ Added to memory"
+        : "✓ Added " + Added.length + " memories";
+}
 function captureMemory(
   m,
   node,
   note = memoryRequest(m.content, autoMemory.checked),
 ) {
-  if (!note) {
-    showReceipt(m, node);
-    return;
-  }
+  if (!note) return;
   const r = { note, status: "Saving to memory…" };
   receipts.set(m, r);
   showReceipt(m, node);
   r.pending = (async () => {
     try {
-      const { Added, IDs } = await saveFacts(note);
-      r.ids = IDs;
-      r.added = Added;
-      r.saved = Added.length > 0;
-      r.status =
-        Added.length === 0
-          ? "Already in memory"
-          : Added.length === 1
-            ? "✓ Added to memory"
-            : "✓ Added " + Added.length + " memories";
+      memoryResult(r, await saveFacts(note));
     } catch (e) {
       r.status = "Memory not saved · " + String(e);
     }

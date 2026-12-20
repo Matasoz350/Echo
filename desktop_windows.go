@@ -1,0 +1,149 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+func openLink(raw string) error {
+	if !publicLink(raw) {
+		return errors.New("Only public HTTPS links can be opened.")
+	}
+	addr, err := windows.UTF16PtrFromString(raw)
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), addr, nil, nil, windows.SW_SHOWNORMAL)
+}
+func openFolder(path string) error {
+	dir, err := windows.GetWindowsDirectory()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(filepath.Join(dir, "explorer.exe"), path)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
+}
+
+var readKey = user32.NewProc("GetAsyncKeyState")
+
+func keyHeld(key uintptr) bool {
+	state, _, _ := readKey.Call(key)
+	return state&0x8000 != 0
+}
+
+type screenPoint struct{ X, Y int32 }
+
+func pointer(ctx context.Context, id string) error {
+	metric := user32.NewProc("GetSystemMetrics")
+	width, _, _ := metric.Call(0)
+	height, _, _ := metric.Call(1)
+	if width < 100 || height < 100 {
+		return errors.New("Display unavailable.")
+	}
+	x, y := int32(width/2), int32(height/2)
+	if strings.Contains(id, "left") {
+		x = 40
+	} else if strings.Contains(id, "right") {
+		x = int32(width) - 41
+	}
+	if strings.Contains(id, "top") {
+		y = 40
+	} else if strings.Contains(id, "bottom") {
+		y = int32(height) - 41
+	}
+	get, set := user32.NewProc("GetCursorPos"), user32.NewProc("SetCursorPos")
+	var from screenPoint
+	if ok, _, _ := get.Call(uintptr(unsafe.Pointer(&from))); ok == 0 {
+		return errors.New("Pointer unavailable.")
+	}
+	prev := from
+	for i := 1; i <= 26; i++ {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(14 * time.Millisecond):
+		}
+		var current screenPoint
+		ok, _, _ := get.Call(uintptr(unsafe.Pointer(&current)))
+		if ok == 0 || keyHeld(1) || keyHeld(2) || keyHeld(4) || current != prev {
+			return errors.New("Pointer control returned to you.")
+		}
+		t := float64(i) / 26
+		t = t * t * (3 - 2*t)
+		prev = screenPoint{from.X + int32(float64(x-from.X)*t), from.Y + int32(float64(y-from.Y)*t)}
+		if ok, _, _ := set.Call(uintptr(prev.X), uintptr(prev.Y)); ok == 0 {
+			return errors.New("Windows declined pointer movement.")
+		}
+	}
+	return nil
+}
+
+func windowsDesktop(workspace string) *desktopTools {
+	d := &desktopTools{pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
+	d.execute = func(ctx context.Context, s desktopStep) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if s.URL != "" {
+			return openLink(s.URL)
+		}
+		if strings.HasPrefix(s.ID, "pointer_") {
+			return pointer(ctx, s.ID)
+		}
+		folders := map[string]*windows.KNOWNFOLDERID{"desktop": windows.FOLDERID_Desktop, "downloads": windows.FOLDERID_Downloads, "documents": windows.FOLDERID_Documents, "explorer": windows.FOLDERID_Profile}
+		if folder := folders[s.ID]; folder != nil {
+			path, err := windows.KnownFolderPath(folder, 0)
+			if err != nil {
+				return err
+			}
+			return openFolder(path)
+		}
+		if s.ID == "workspace" {
+			if err := os.MkdirAll(workspace, 0700); err != nil {
+				return err
+			}
+			return openFolder(workspace)
+		}
+		apps := map[string]string{"calculator": "calc.exe", "notepad": "notepad.exe", "paint": "mspaint.exe"}
+		var args []string
+		if s.ID == "draft" {
+			name := fmt.Sprintf("Echo draft %d.txt", time.Now().UnixNano())
+			if err := createDocument(workspace, name, s.Draft); err != nil {
+				return err
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			args = []string{filepath.Join(workspace, name)}
+			s.ID = "notepad"
+		}
+		exe, ok := apps[s.ID]
+		if !ok {
+			return errors.New("Unsupported app.")
+		}
+		system, err := windows.GetSystemDirectory()
+		if err != nil {
+			return err
+		}
+		cmd := exec.Command(filepath.Join(system, exe), args...)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		go cmd.Wait()
+		return nil
+	}
+	return d
+}
