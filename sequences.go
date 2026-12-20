@@ -19,7 +19,16 @@ func sequence(prompt string) ([]desktopStep, bool) {
 	if len(p) > 800 || noDesktop.MatchString(p) || powerRequest.MatchString(p) {
 		return desktopChoices(prompt)
 	}
+	if inferredWorkspace.MatchString(p) && !joins.MatchString(p) && !sensitive(p) {
+		if direct, flex := desktopChoices(prompt); len(direct) > 0 && direct[0].ID != "shortcut" {
+			return direct, flex
+		}
+		return desktopChoices("Set up a study session")
+	}
 	p = browserLead.ReplaceAllString(p, "$1 ")
+	if steps := simpleList(p); len(steps) > 0 {
+		return steps, false
+	}
 	p = newDestination.ReplaceAllStringFunc(p, func(phrase string) string {
 		site := newDestination.FindStringSubmatch(phrase)[1]
 		if siteHost(site) != "" {
@@ -45,7 +54,7 @@ func sequence(prompt string) ([]desktopStep, bool) {
 						break
 					}
 				}
-				if strings.Contains(left, "account") || strings.Contains(left, "select ") {
+				if strings.HasPrefix(strings.ToLower(nextPart), "play ") || strings.Contains(left, "account") || strings.Contains(left, "select ") {
 					steam = true
 				}
 			}
@@ -89,6 +98,9 @@ func sequence(prompt string) ([]desktopStep, bool) {
 	return all, false
 }
 func oneCommand(p string) ([]desktopStep, bool) {
+	if m := standaloneGame.FindStringSubmatch(p); m != nil && (knownGame(m[1]) != "" || steamSuffix.MatchString(p)) && !strings.Contains(strings.ToLower(m[1]), "account") {
+		return []desktopStep{gameStep(m[1], "")}, false
+	}
 	if nav := navigation(p); nav != nil {
 		return nav, false
 	}
@@ -99,7 +111,7 @@ func oneCommand(p string) ([]desktopStep, bool) {
 			out = append(out, desktopStep{ID: "account", Name: name, Label: "Steam account · " + name})
 		}
 		if game := strings.TrimSpace(m[2]); game != "" {
-			out = append(out, desktopStep{ID: "game", Profile: strings.TrimSpace(m[1]), Name: game, Label: "Steam game · " + game})
+			out = append(out, gameStep(steamSuffix.ReplaceAllString(game, ""), strings.TrimSpace(m[1])))
 		}
 		return out, false
 	}
@@ -149,4 +161,34 @@ func sameGame(title, request string) bool {
 	}
 	a, b := normalize(title), normalize(request)
 	return strings.ReplaceAll(a, " ", "") == strings.ReplaceAll(b, " ", "") || a == "counter strike 2" && (b == "cs2" || b == "counter strike" || b == "counter strike game" || b == "the counter strike game")
+}
+
+// A list can mix shortcuts, sites and folders. Looking for known words in the
+// entire list used to discard any app with no built-in shortcut.
+var listStart = regexp.MustCompile(`(?i)^(?:open|launch|start|bring up) (.+)$`)
+var listJoin = regexp.MustCompile(`(?i)(?:,\s*(?:and )?| and (?:also )?| plus )`)
+var complexItem = regexp.MustCompile(`(?i)\b(?:go to|launch|open|start|switch|select|account|play|pause|run game|then|move|search|find|visit|write|save|choose|use|turn off|shutdown|shut down|click|send|type|delete|close|channel|profile|log in|sign in)\b`)
+
+func simpleList(p string) []desktopStep {
+	m := listStart.FindStringSubmatch(p)
+	if m == nil {
+		return nil
+	}
+	items := listJoin.Split(m[1], -1)
+	if len(items) < 2 {
+		return nil
+	}
+	var out []desktopStep
+	for _, item := range items {
+		item = strings.TrimSpace(item)
+		if !simpleTarget.MatchString(item) || complexItem.MatchString(item) {
+			return nil
+		}
+		steps, flex := oneCommand("open " + item)
+		if flex || len(steps) != 1 || steps[0].ID == "unsupported" {
+			return nil
+		}
+		out = append(out, steps[0])
+	}
+	return out
 }

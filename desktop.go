@@ -20,10 +20,11 @@ type desktopStep struct {
 	Desktop              bool
 }
 type desktopTools struct {
-	enabled atomic.Bool
-	execute func(context.Context, desktopStep) error
-	escape  func() bool
-	pause   time.Duration
+	enabled    atomic.Bool
+	execute    func(context.Context, desktopStep) error
+	gameStatus func(context.Context, desktopStep) string
+	escape     func() bool
+	pause      time.Duration
 }
 
 type shortcut struct {
@@ -164,11 +165,16 @@ func desktopChoices(prompt string) ([]desktopStep, bool) {
 }
 
 func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send func(event)) error {
-	if len(steps) == 0 || len(steps) > 5 {
-		return errors.New("Ask for one to five supported actions at a time.")
+	if len(steps) == 0 || len(steps) > maxActions {
+		return errors.New("Ask for one to eight supported actions at a time.")
 	}
 	if d == nil || !d.enabled.Load() {
 		return errors.New("Agent Mode is off.")
+	}
+	for _, step := range steps {
+		if step.ID == "unsupported" {
+			return fmt.Errorf("I couldn't plan %s. Nothing was run.", step.Label)
+		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -209,7 +215,15 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 			}
 			return errors.New("Could not complete " + s.Label + ". " + err.Error())
 		}
-		send(event{Kind: "action", Text: s.Label})
+		label := s.Label
+		if s.ID == "game" && d.gameStatus != nil {
+			send(event{Kind: "phase", Text: "Agent · Checking Steam launch · Esc to stop"})
+			label += " · " + d.gameStatus(ctx, s)
+			if ctx.Err() != nil {
+				return errors.New("Agent stopped.")
+			}
+		}
+		send(event{Kind: "action", Text: label})
 	}
 	return nil
 }

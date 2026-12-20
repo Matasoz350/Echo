@@ -7,8 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"strings"
+
 	"syscall"
 	"time"
 
@@ -33,58 +32,41 @@ func control(ctx context.Context, s desktopStep) error {
 	return cmd.Run()
 }
 
-var libraryPath = regexp.MustCompile("(?i)\"path\"\\s+\"([^\"]+)\"")
-var gameTitle = regexp.MustCompile("(?i)\"name\"\\s+\"([^\"]+)\"")
-var gameFile = regexp.MustCompile("^appmanifest_([0-9]+)\\.acf$")
+func steamRoots() []string {
+	var roots []string
+	for _, location := range []struct {
+		root       registry.Key
+		key, value string
+	}{
+		{registry.CURRENT_USER, `Software\Valve\Steam`, "SteamPath"},
+		{registry.CURRENT_USER, `Software\Valve\Steam`, "SteamExe"},
+		{registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\Valve\Steam`, "InstallPath"},
+		{registry.LOCAL_MACHINE, `SOFTWARE\Valve\Steam`, "InstallPath"},
+	} {
+		k, err := registry.OpenKey(location.root, location.key, registry.QUERY_VALUE)
+		if err != nil {
+			continue
+		}
+		path, _, err := k.GetStringValue(location.value)
+		k.Close()
+		if err != nil || !filepath.IsAbs(path) {
+			continue
+		}
+		if location.value == "SteamExe" {
+			path = filepath.Dir(path)
+		}
+		roots = append(roots, path)
+	}
+	if base := os.Getenv("ProgramFiles(x86)"); base != "" {
+		roots = append(roots, filepath.Join(base, "Steam"))
+	}
+	return roots
+}
 
 func steamGame(ctx context.Context, name, profile string) error {
-	k, err := registry.OpenKey(registry.CURRENT_USER, "Software\\Valve\\Steam", registry.QUERY_VALUE)
+	id, err := resolveGame(ctx, steamRoots(), name)
 	if err != nil {
-		return errors.New("Steam library unavailable. Sign in to Steam first.")
-	}
-	defer k.Close()
-	root, _, err := k.GetStringValue("SteamPath")
-	if err != nil || !filepath.IsAbs(root) {
-		return errors.New("Cannot locate Steam.")
-	}
-	libraries := []string{root}
-	data, _ := os.ReadFile(filepath.Join(root, "steamapps", "libraryfolders.vdf"))
-	for _, m := range libraryPath.FindAllStringSubmatch(string(data), -1) {
-		path := strings.ReplaceAll(m[1], "\\\\", "\\")
-		if filepath.IsAbs(path) && !strings.HasPrefix(path, "\\\\") {
-			libraries = append(libraries, path)
-		}
-	}
-	id := ""
-	for _, library := range libraries {
-		dir := filepath.Join(library, "steamapps")
-		entries, _ := os.ReadDir(dir)
-		for _, entry := range entries {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			match := gameFile.FindStringSubmatch(entry.Name())
-			if match == nil {
-				continue
-			}
-			raw, err := os.ReadFile(filepath.Join(dir, entry.Name()))
-			if err != nil {
-				continue
-			}
-			title := gameTitle.FindStringSubmatch(string(raw))
-			if title != nil && sameGame(title[1], name) {
-				if id != "" && id != match[1] {
-					return errors.New("Two installed titles match. Use the full Steam title.")
-				}
-				id = match[1]
-			}
-		}
-	}
-	if id == "" {
-		return errors.New("No installed Steam game matched. Use the exact title in Library.")
-	}
-	if ctx.Err() != nil {
-		return ctx.Err()
+		return err
 	}
 	if profile != "" && !steamProfileActive(profile) {
 		return errors.New("The requested Steam profile is no longer active. Game launch stopped.")
@@ -92,7 +74,10 @@ func steamGame(ctx context.Context, name, profile string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return registeredOpen("steam://rungameid/" + id)
+	if err := registeredOpen("steam://rungameid/" + id); err != nil {
+		return errors.New("Windows could not open the Steam game link. Check that the Steam desktop client is installed.")
+	}
+	return nil
 }
 func integrated(ctx context.Context, d *desktopTools, s desktopStep) error {
 	switch s.ID {
@@ -110,4 +95,38 @@ func integrated(ctx context.Context, d *desktopTools, s desktopStep) error {
 		return nil
 	}
 	return errors.New("That step is unsupported. Remaining steps were stopped.")
+}
+
+// Observe Steam's status after dispatch. Never repeat a launch merely because
+// a slow game hasn't appeared yet.
+func steamStatus(ctx context.Context, s desktopStep) string {
+	id, err := resolveGame(ctx, steamRoots(), s.Name)
+	if err != nil {
+		return "launch requested, status unknown"
+	}
+	deadline := time.NewTimer(7 * time.Second)
+	defer deadline.Stop()
+	ticker := time.NewTicker(400 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Valve\Steam\Apps\`+id, registry.QUERY_VALUE)
+		if err == nil {
+			running, _, _ := k.GetIntegerValue("Running")
+			updating, _, _ := k.GetIntegerValue("Updating")
+			k.Close()
+			if running == 1 {
+				return "Steam reports running"
+			}
+			if updating == 1 {
+				return "Steam reports an update in progress"
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return "check stopped"
+		case <-deadline.C:
+			return "launch requested, still unconfirmed. Check Steam for sign-in, installation or an error."
+		case <-ticker.C:
+		}
+	}
 }

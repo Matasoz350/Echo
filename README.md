@@ -11,7 +11,7 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Web and Agent Mode in 0.12.0
+## Web and Agent Mode in 0.13.0
 
 Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
 
@@ -23,8 +23,12 @@ Echo sends up to five public search snippets to your local model. It shows the r
 
 ### Agent Mode
 
-No password, shell token or administrator access is needed. When switched on, Echo can perform up to five supported actions per request. Shutdown and additional Start menu shortcuts require confirmation.
+No password, shell token or administrator access is needed. When switched on, Echo can perform up to eight supported actions per request. Shutdown and additional Start menu shortcuts require confirmation.
 
+Echo handles direct commands first. For unfamiliar action requests, the local Ollama model can propose a sequence using the current request alone. Echo checks names against the request, validates actions, and can request one revision before running the plan. Unsupported actions can still fail, and websites and apps may require manual sign-in.
+
+- “Open Discord, Calculator and Notepad” mixes Start menu apps with built-in tools.
+- “Play Rob Run” uses [Steam's ROB RUN app ID](https://store.steampowered.com/app/4262460/ROB_RUN/) even when the library path is missing. Other installed titles are checked across library drives. Steam may ask you to sign in or install a game. A launch request alone does not establish that the game is running.
 - “Open Steam, select Example account and launch My Game” checks the visible Steam picker for a unique named control. Echo checks Steam’s local ActiveUser and matches the display name in loginusers.vdf. Nothing from this check is sent to the model. If only avatars appear, choose the account yourself. Echo waits up to 90 seconds for a unique active match and checks again before requesting launch. Echo looks up the game by its installed title across Steam libraries.
 - “Open Twitch and go to @example” opens a channel directly. Use an exact @handle to preserve spelling. Try “Open YouTube and search for piano lessons” or “Open example.org and find tutorials”. Browser navigation sends queries to the requested service or to DuckDuckGo for a site search. This works independently of the Web switch.
 - “Open GitHub and go to repositories and then go to Sudoku Duel” goes directly to Matasoz350/Sudoku1v1. Use owner/repository for other owners. Short names default to Matasoz350.
@@ -40,7 +44,7 @@ No password, shell token or administrator access is needed. When switched on, Ec
 - “Set up a math study session” asks the local model to choose up to three approved offline apps or folders. Name the apps directly if your model cannot choose.
 - “Write a packing checklist in Notepad” creates a new text file in %LOCALAPPDATA%\Echo\Workspace after a complete answer and asks Windows to open it. This explicit action skips the manual file preview. Files are never overwritten.
 
-Stop or disable Agent Mode to cancel the remaining actions. Press Esc during a desktop sequence even if a different app has focus. This does not undo actions already completed. The log shows requests accepted by Windows. A failed step stops the sequence. Echo uses a fixed PowerShell script for Steam picker accessibility controls and Apple Music playback. It cannot execute custom commands, send arbitrary keystrokes or verify the final state of another app.
+Stop or disable Agent Mode to cancel the remaining actions. Press Esc during a desktop sequence even if a different app has focus. This does not undo actions already completed. The log shows requests accepted by Windows. A failed step stops the sequence. Echo uses a fixed PowerShell script for Steam picker accessibility controls and Apple Music playback. It cannot execute custom commands, send arbitrary keystrokes or generally inspect the final state of another app. For games it briefly checks whether Steam reports the title running or updating.
 
 ### Automatic memory
 

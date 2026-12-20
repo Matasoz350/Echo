@@ -138,7 +138,14 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 		}
 		path, err := matchShortcut(ctx, roots, s.Name)
 		if err != nil {
-			return err
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			// Some installed games have no Start menu shortcut.
+			if id, gameErr := resolveGame(ctx, steamRoots(), s.Name); gameErr == nil && ctx.Err() == nil {
+				return registeredOpen("steam://rungameid/" + id)
+			}
+			return errors.New("No matching Start menu shortcut or installed Steam title was found.")
 		}
 		if err := confirmAction(ctx, d, "Open this Windows Start menu shortcut?\n\n"+path); err != nil {
 			return err
@@ -149,7 +156,7 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 }
 
 func windowsDesktop(workspace string) *desktopTools {
-	d := &desktopTools{pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
+	d := &desktopTools{gameStatus: steamStatus, pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
 	d.execute = func(ctx context.Context, s desktopStep) error {
 		if err := ctx.Err(); err != nil {
 			return err
