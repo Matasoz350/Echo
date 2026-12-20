@@ -45,20 +45,35 @@ if ($action -eq 'account') {
     $ui = [System.Windows.Automation.AutomationElement]
     $scope = [System.Windows.Automation.TreeScope]
     $name = New-Object System.Windows.Automation.PropertyCondition($ui::NameProperty,$target,[System.Windows.Automation.PropertyConditionFlags]::IgnoreCase)
+    $help = New-Object System.Windows.Automation.PropertyCondition($ui::HelpTextProperty,$target,[System.Windows.Automation.PropertyConditionFlags]::IgnoreCase)
+    $either = New-Object System.Windows.Automation.OrCondition($name,$help)
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
     $picker = New-Object System.Windows.Automation.PropertyCondition($ui::NameProperty,"Who's playing?")
     $curly = New-Object System.Windows.Automation.PropertyCondition($ui::NameProperty,("Who"+[char]0x2019+"s playing?"))
-    for ($i=0; $i -lt 10; $i++){
-        foreach ($proc in Get-Process -Name steam,steamwebhelper -ErrorAction SilentlyContinue) {
-            if (!$proc.MainWindowHandle.ToInt64()) {continue}
-            $win = $ui::FromHandle($proc.MainWindowHandle)
-            if (!$win.FindFirst($scope::Descendants,$picker) -and !$win.FindFirst($scope::Descendants,$curly)) {continue}
-            $buttons = $win.FindAll($scope::Descendants,$name)
-            if ($buttons.Count -ne 1){continue}
-            $b = $buttons[0]
-            if ($b.Current.IsOffscreen -or !$b.Current.IsEnabled){continue}
-            $invoke = $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-            $invoke.Invoke()
-            exit 0
+    for ($i=0; $i -lt 30; $i++){
+        $steamIds = @(Get-Process -Name steam,steamwebhelper -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+        $windows = $ui::RootElement.FindAll($scope::Children,[System.Windows.Automation.Condition]::TrueCondition)
+        foreach ($win in $windows) {
+            try {
+                if ($steamIds -notcontains $win.Current.ProcessId -or $win.Current.IsOffscreen) {continue}
+                if (!$win.FindFirst($scope::Descendants,$picker) -and !$win.FindFirst($scope::Descendants,$curly)) {continue}
+                $buttons = $win.FindAll($scope::Descendants,$either)
+                if ($buttons.Count -ne 1) {continue}
+                $b = $buttons[0]
+                for ($depth=0; $depth -lt 4 -and $b -and !$b.Equals($win); $depth++) {
+                    if ($b.Current.IsOffscreen -or !$b.Current.IsEnabled -or $steamIds -notcontains $b.Current.ProcessId) {break}
+                    $pattern = $null
+                    if ($b.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)) {
+                        $pattern.Invoke()
+                        exit 0
+                    }
+                    if ($b.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern,[ref]$pattern)) {
+                        $pattern.Select()
+                        exit 0
+                    }
+                    $b = $walker.GetParent($b)
+                }
+            } catch [System.Windows.Automation.ElementNotAvailableException] {continue}
         }
         Start-Sleep -Milliseconds 450
     }

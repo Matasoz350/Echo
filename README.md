@@ -11,7 +11,7 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Web and Agent Mode in 0.11.0
+## Web and Agent Mode in 0.12.0
 
 Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
 
@@ -25,7 +25,8 @@ Echo sends up to five public search snippets to your local model. It shows the r
 
 No password, shell token or administrator access is needed. When switched on, Echo can perform up to five supported actions per request. Shutdown and additional Start menu shortcuts require confirmation.
 
-- “Open Steam, select Example account and launch My Game” checks the visible Steam picker for a unique named control. If needed, choose the account manually. Confirm the active account before continuing. Echo looks up the game by its installed title across Steam libraries.
+- “Open Steam, select Example account and launch My Game” checks the visible Steam picker for a unique named control. Echo checks Steam’s local ActiveUser and matches the display name in loginusers.vdf. Nothing from this check is sent to the model. If only avatars appear, choose the account yourself. Echo waits up to 90 seconds for a unique active match and checks again before requesting launch. Echo looks up the game by its installed title across Steam libraries.
+- “Open Twitch and go to @example” opens a channel directly. Use an exact @handle to preserve spelling. Try “Open YouTube and search for piano lessons” or “Open example.org and find tutorials”. Browser navigation sends queries to the requested service or to DuckDuckGo for a site search. This works independently of the Web switch.
 - “Open GitHub and go to repositories and then go to Sudoku Duel” goes directly to Matasoz350/Sudoku1v1. Use owner/repository for other owners. Short names default to Matasoz350.
 - “Open Discord and then play music on Apple Music” requests both actions in order. With duplicate shortcuts, Echo offers the first exact match, checking your Start menu before the shared one. Check its path. Apple Music supports play, pause, next and previous through the Windows media session. Start a song once if needed. Echo cannot select a specific song.
 - “Open Steam and start Counter-Strike 2” sends requests to the registered Steam client. Steam handles sign-in, installation and account permissions. Echo cannot verify that the game finished loading.
@@ -34,7 +35,7 @@ No password, shell token or administrator access is needed. When switched on, Ec
 - “Shut down my PC” opens a Windows confirmation with Cancel selected. Save work first. Confirming requests immediate shutdown without forcibly closing applications.
 
 - “Open Calculator, Notepad and my Downloads folder” opens named Windows apps and folders. Paint, File Explorer, Desktop folder, Documents and the Echo workspace are also available.
-- “Open GitHub and Wikipedia in new tabs” sends links to the default browser. The browser controls tab and window placement. You can also type a public HTTPS address or use “Open the browser and search for the solar system”. Browser searches send the requested terms to DuckDuckGo even when the separate Web switch is off.
+- “Open GitHub and Wikipedia in new tabs” sends links to the default browser. The browser controls tab and window placement. You can also type a public HTTPS address or use “Open the browser and search for the solar system”. Generic browser searches send the requested terms to DuckDuckGo even when the separate Web switch is off.
 - “Move my mouse to the top right” moves the pointer on the primary screen. Move the mouse yourself to interrupt.
 - “Set up a math study session” asks the local model to choose up to three approved offline apps or folders. Name the apps directly if your model cannot choose.
 - “Write a packing checklist in Notepad” creates a new text file in %LOCALAPPDATA%\Echo\Workspace after a complete answer and asks Windows to open it. This explicit action skips the manual file preview. Files are never overwritten.

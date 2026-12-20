@@ -10,7 +10,7 @@ var (
 	steamFlow     = regexp.MustCompile("(?i)^(?:open|launch|start|run) steam(?:\\s*[, ]\\s*(?:and then |then |and )?(?:select|switch to|choose|use) (?:the |my )?(?:account )?([\\pL\\pN_. -]+?)(?: account)?)?(?:\\s*[, ]\\s*(?:and then |then |and )?(?:open|launch|play|run|start) (?:the game )?(.+))?$")
 	repoFlow      = regexp.MustCompile("(?i)^(?:open|visit|go to) github(?:\\s*[, ]\\s*(?:and then |then |and )?(?:go to |open |visit )?(?:my |the )?(?:repositories|repos|repository|repo))?(?:\\s*[, ]\\s*(?:and then |then |and )?(?:go to |open |visit |find )?(?:the )?([a-z0-9_. -]+(?:/[a-z0-9_.-]+)?))?$")
 	musicFlow     = regexp.MustCompile("(?i)^(?:open |launch |start |play |pause |resume |skip |next |previous |stop |put on ).*apple music")
-	prefixRequest = regexp.MustCompile("(?i)^(?:(?:can|could|would|will) you |i want you to )?(?:please )?")
+	prefixRequest = regexp.MustCompile("(?i)^(?:(?:hey |hi )?echo[, ]+)?(?:(?:can|could|would|will) you |i want you to )?(?:please )?")
 	repoName      = regexp.MustCompile("^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$")
 )
 
@@ -19,6 +19,14 @@ func sequence(prompt string) ([]desktopStep, bool) {
 	if len(p) > 800 || noDesktop.MatchString(p) || powerRequest.MatchString(p) {
 		return desktopChoices(prompt)
 	}
+	p = browserLead.ReplaceAllString(p, "$1 ")
+	p = newDestination.ReplaceAllStringFunc(p, func(phrase string) string {
+		site := newDestination.FindStringSubmatch(phrase)[1]
+		if siteHost(site) != "" {
+			return " then visit " + site
+		}
+		return phrase
+	})
 	var all []desktopStep
 	for p != "" {
 		piece := p
@@ -27,10 +35,12 @@ func sequence(prompt string) ([]desktopStep, bool) {
 			// remain separate so one recognized name cannot hide another.
 			left := strings.ToLower(p[:cut[0]])
 			right := p[cut[2]:]
-			steam := steamFlow.MatchString(left)
+			nextPart := chainSep.Split(right, 2)[0]
+			isSite := navigation(nextPart) != nil
+			steam := steamFlow.MatchString(left) && !isSite
 			if steam {
 				for _, app := range shortcuts {
-					if app.ID != "cs2" && app.names.MatchString(chainSep.Split(right, 2)[0]) {
+					if app.ID != "cs2" && app.names.MatchString(nextPart) {
 						steam = false
 						break
 					}
@@ -40,7 +50,9 @@ func sequence(prompt string) ([]desktopStep, bool) {
 				}
 			}
 			repo := strings.Contains(left, "github") && strings.Contains(left, "repo")
-			if steam || repo {
+			nav := navStart.FindStringSubmatch(left)
+			child := nav != nil && siteHost(nav[1]) != "" && !isSite && (channelWord.MatchString(nextPart) || strings.Contains(nextPart, " @"))
+			if steam || repo && !isSite || child {
 				if next := chainSep.FindStringSubmatchIndex(p[cut[1]:]); next != nil {
 					i := cut[1]
 					cut = next
@@ -77,6 +89,9 @@ func sequence(prompt string) ([]desktopStep, bool) {
 	return all, false
 }
 func oneCommand(p string) ([]desktopStep, bool) {
+	if nav := navigation(p); nav != nil {
+		return nav, false
+	}
 	lower := strings.ToLower(p)
 	if m := steamFlow.FindStringSubmatch(p); m != nil {
 		out := []desktopStep{{ID: "steam", Label: "Steam"}}
@@ -84,7 +99,7 @@ func oneCommand(p string) ([]desktopStep, bool) {
 			out = append(out, desktopStep{ID: "account", Name: name, Label: "Steam account · " + name})
 		}
 		if game := strings.TrimSpace(m[2]); game != "" {
-			out = append(out, desktopStep{ID: "game", Name: game, Label: "Steam game · " + game})
+			out = append(out, desktopStep{ID: "game", Profile: strings.TrimSpace(m[1]), Name: game, Label: "Steam game · " + game})
 		}
 		return out, false
 	}
@@ -133,5 +148,5 @@ func sameGame(title, request string) bool {
 		return strings.ToLower(strings.Join(strings.Fields(strings.NewReplacer("-", " ", "™", "", "®", "").Replace(s)), " "))
 	}
 	a, b := normalize(title), normalize(request)
-	return a == b || a == "counter strike 2" && (b == "cs2" || b == "counter strike" || b == "counter strike game" || b == "the counter strike game")
+	return strings.ReplaceAll(a, " ", "") == strings.ReplaceAll(b, " ", "") || a == "counter strike 2" && (b == "cs2" || b == "counter strike" || b == "counter strike game" || b == "the counter strike game")
 }

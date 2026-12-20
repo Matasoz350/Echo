@@ -37,7 +37,7 @@ var libraryPath = regexp.MustCompile("(?i)\"path\"\\s+\"([^\"]+)\"")
 var gameTitle = regexp.MustCompile("(?i)\"name\"\\s+\"([^\"]+)\"")
 var gameFile = regexp.MustCompile("^appmanifest_([0-9]+)\\.acf$")
 
-func steamGame(ctx context.Context, name string) error {
+func steamGame(ctx context.Context, name, profile string) error {
 	k, err := registry.OpenKey(registry.CURRENT_USER, "Software\\Valve\\Steam", registry.QUERY_VALUE)
 	if err != nil {
 		return errors.New("Steam library unavailable. Sign in to Steam first.")
@@ -86,22 +86,20 @@ func steamGame(ctx context.Context, name string) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	if profile != "" && !steamProfileActive(profile) {
+		return errors.New("The requested Steam profile is no longer active. Game launch stopped.")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return registeredOpen("steam://rungameid/" + id)
 }
 func integrated(ctx context.Context, d *desktopTools, s desktopStep) error {
 	switch s.ID {
 	case "account":
-		err := control(ctx, s)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		msg := "Echo requested the visible Steam profile " + s.Name + "."
-		if err != nil {
-			msg = "Choose " + s.Name + " in Steam and complete any sign-in there."
-		}
-		return confirmAction(ctx, d, msg+"\n\nClick OK only when Steam shows "+s.Name+" as the active account. Cancel stops the remaining steps.")
+		return selectSteamProfile(ctx, s)
 	case "game":
-		return steamGame(ctx, s.Name)
+		return steamGame(ctx, s.Name, s.Profile)
 	case "music":
 		if err := control(ctx, s); err != nil {
 			if e, ok := err.(*exec.ExitError); ok && e.ExitCode() == 3 {

@@ -36,7 +36,7 @@ var memoryScript string
 //go:embed memory_rules.js
 var memoryRules string
 
-var version = "0.11.0"
+var version = "0.12.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {

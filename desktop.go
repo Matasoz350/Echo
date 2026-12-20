@@ -15,9 +15,9 @@ import (
 // These are the only objects understood by the Windows adapter. Never
 // interpret model output as a process name, URL, file path or keystrokes.
 type desktopStep struct {
-	ID, Label, URL string
-	Draft, Name    string
-	Desktop        bool
+	ID, Label, URL       string
+	Draft, Name, Profile string
+	Desktop              bool
 }
 type desktopTools struct {
 	enabled atomic.Bool
@@ -47,6 +47,7 @@ var shortcuts = []shortcut{
 	named("downloads", "Downloads", "", "downloads|atsisiuntimus"),
 	named("workspace", "Echo workspace", "", "echo workspace|workspace folder"),
 	named("browser", "Browser", "https://duckduckgo.com/", "browser|new tab|naršyklę"),
+	named("twitch", "Twitch", "https://www.twitch.tv/", "twitch|twich|twtich"),
 	named("youtube", "YouTube", "https://www.youtube.com/", "youtube"),
 	named("wiki", "Wikipedia", "https://www.wikipedia.org/", "wikipedia"),
 	named("github", "GitHub", "https://github.com/", "github"),
@@ -189,7 +190,11 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 		}()
 	}
 	for i, s := range steps {
-		send(event{Kind: "phase", Text: fmt.Sprintf("Agent · %d/%d · %s · Esc to stop", i+1, len(steps), s.Label)})
+		status := s.Label
+		if s.ID == "account" {
+			status = "Waiting for " + s.Name + " · Choose the profile in Steam if needed"
+		}
+		send(event{Kind: "phase", Text: fmt.Sprintf("Agent · %d/%d · %s · Esc to stop", i+1, len(steps), status)})
 		select {
 		case <-ctx.Done():
 			return errors.New("Agent stopped.")
