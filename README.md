@@ -33,3 +33,7 @@ Open **Model library → This PC** to see a local snapshot of the CPU, RAM, dedi
 Each version has a rough fit estimate for a short text conversation. Green indicates enough dedicated NVIDIA memory with headroom. Yellow indicates possible CPU use, limited headroom or uncertain GPU support. Red indicates likely insufficient disk space or memory. Gray means missing information. Echo estimates memory as 1.12 times the download size plus 1 GiB and reserves 1 GiB of VRAM and 3 GiB of system RAM. This is a heuristic, not a benchmark. It cannot measure free VRAM, driver compatibility or the actual context size. A manually entered tag may have no known size. Ratings do not prevent downloads.
 
 Echo requests per-monitor DPI awareness before creating its window and resizes for Windows display scale changes.
+
+## Selecting versions in 0.5.0
+
+The default list shows standard sizes, installed versions and exact tag matches. Turn on Advanced versions to browse every variant. Names describe rough size tiers, not guaranteed performance. The star favors the largest standard download rated green among matching versions. If there is no green choice, it can suggest a small yellow option with space in available RAM and storage. It never stars a red or unrated option. Manual selections and installed versions take priority over automatic selection. Nothing downloads without confirmation.

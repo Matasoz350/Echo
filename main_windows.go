@@ -30,7 +30,7 @@ var style string
 
 //go:embed logos.svg
 var logos string
-var version = "0.4.0"
+var version = "0.5.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {

@@ -137,6 +137,37 @@
               <option value="20">Up to 20 GB</option>
             </select>
           </div>
+          <div class="versionTools">
+            <label
+              ><input type="checkbox" id="advanced" role="switch" />Advanced
+              versions</label
+            >
+            <details>
+              <summary>Which version?</summary>
+              <p>
+                Choose ★ Recommended for a starting point based on this PC. Echo
+                prefers the largest standard version that fits comfortably in
+                GPU memory. If none fits, it looks for a lighter option for the
+                CPU.
+              </p>
+              <p>
+                Ultra Fast and Fast favor speed. Balanced is for everyday use.
+                Advanced and Maximum Quality favor larger models that need more
+                memory. These names are estimates, and performance varies by
+                task.
+              </p>
+              <p>
+                B means billion parameters, M means million, and E means
+                effective size. GB and MB show the approximate download size.
+              </p>
+              <p>
+                Advanced versions include different compression formats. IT
+                means instruction-tuned. QAT models were trained for
+                compression. Q4 uses less memory than Q8, while FP16 and BF16
+                use more. Installed versions stay visible in either view.
+              </p>
+            </details>
+          </div>
           <div id="filters"></div>
           <div id="cards"></div>
           <p class="fine">

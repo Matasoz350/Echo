@@ -100,3 +100,78 @@ function modelFit(pc, size, installed = false) {
   );
 }
 if (typeof module !== "undefined") module.exports = modelFit;
+
+// These are relative size tiers, not benchmark results.
+function basicTag(tag) {
+  return /^(?:e?\d+(?:\.\d+)?[mb]|latest|mini|scout|128x17b|8x7b|v1)$/.test(
+    tag,
+  );
+}
+function versionTier(tag) {
+  const named = {
+    latest: "Standard",
+    mini: "Fast",
+    scout: "Scout",
+    "128x17b": "Maverick",
+    "8x7b": "Advanced",
+    v1: "Standard",
+  };
+  if (Object.hasOwn(named, tag)) return named[tag];
+  const match = /^e?(\d+(?:\.\d+)?)([mb])(?:-|$)/.exec(tag);
+  if (!match) return "";
+  const count = Number(match[1]) / (match[2] === "m" ? 1000 : 1);
+  return count <= 2
+    ? "Ultra Fast"
+    : count <= 5
+      ? "Fast"
+      : count <= 16
+        ? "Balanced"
+        : count < 31
+          ? "Advanced"
+          : "Maximum Quality";
+}
+function versionName(tag) {
+  const kind = versionTier(tag);
+  if (!kind) return tag;
+  const code =
+    basicTag(tag) && !/^v|^mini|^latest|^scout/.test(tag)
+      ? tag.toUpperCase()
+      : tag;
+  return kind + " · " + code;
+}
+function recommendVersion(entries, pc, installed) {
+  if (!pc) return null;
+  const candidates = entries
+    .filter((e) => basicTag(e.tag) && e.size)
+    .map((e) => ({
+      ...e,
+      fit: modelFit(pc, e.size, installed.includes(e.id)),
+      bytes: parseFloat(e.size) * (e.size.endsWith("GB") ? 1e9 : 1e6),
+    }))
+    .sort((a, b) => a.bytes - b.bytes);
+  // Prefer the largest standard build with GPU headroom. Otherwise favor
+  // the lightest viable CPU option and keep its yellow warning visible.
+  const good = candidates.filter((e) => e.fit.level === "good").at(-1);
+  if (good) return good;
+  return (
+    candidates.find(
+      (e) =>
+        e.fit.level === "fair" &&
+        e.bytes * 1.12 + 2 * 2 ** 30 <= pc.Available &&
+        (installed.includes(e.id) ||
+          pc.Drives.some(
+            (d) =>
+              d.Drive === pc.ModelDrive &&
+              d.Known &&
+              d.Free >= e.bytes * 1.05 + 2 ** 30,
+          )),
+    ) || null
+  );
+}
+if (typeof module !== "undefined")
+  Object.assign(module.exports, {
+    basicTag,
+    versionTier,
+    versionName,
+    recommendVersion,
+  });

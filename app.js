@@ -53,6 +53,10 @@ function logo(container, model) {
   svg.append(use);
   container.replaceChildren(svg);
 }
+function friendlyModel(id) {
+  const [key, tag] = id.split(":");
+  return tag && basicTag(tag) ? title(key) + " · " + versionName(tag) : id;
+}
 function showModel() {
   const active = models.includes(chat.Model) ? chat.Model : "";
   $("#modelLogo").hidden = library || !active;
@@ -62,7 +66,7 @@ function showModel() {
   $("#welcome p").textContent = !online
     ? "Start Ollama to connect."
     : active
-      ? active
+      ? versionName(active.split(":")[1] || active)
       : "Choose a local model to get started.";
 }
 function title(key) {
@@ -161,7 +165,7 @@ $("#rescan").onclick = refreshHardware;
 function download(id, size) {
   rating($("#decision"), size, false, true);
   const dialog = $("dialog");
-  $("dialog h2").textContent = "Download " + id + "?";
+  $("dialog h2").textContent = "Download " + friendlyModel(id) + "?";
   $("dialog p").textContent =
     (size
       ? "About " + size.replace(/([GM]B)/, " $1") + " of disk space. "
@@ -184,6 +188,7 @@ function renderLibrary() {
   const raw = $("#search").value.trim().toLowerCase(),
     q = compact(raw);
   const limit = Number($("#size").value);
+  const advanced = $("#advanced").checked;
   let total = 0,
     families = 0;
   const grouped = { ...catalog };
@@ -201,15 +206,30 @@ function renderLibrary() {
       continue;
     const [, provider] = brand(key);
     const label = title(key);
-    const entries = Object.entries(tags)
+    const available = Object.entries(tags)
       .map(([tag, size]) => ({ id: key + (tag ? ":" + tag : ""), tag, size }))
       .filter(
         ({ id, size }) =>
           (filter !== "Installed" || models.includes(id)) &&
           (limit === 99999 || (size && GB(size) <= limit)) &&
-          [id, label, provider, category].some((x) => compact(x).includes(q)),
+          [
+            id,
+            label,
+            provider,
+            category,
+            versionTier(id.slice(key.length + 1)),
+          ].some((x) => compact(x).includes(q)),
       );
+    const recommendation = recommendVersion(available, hardware, models);
+    const entries = available.filter(
+      ({ tag, id }) =>
+        advanced || basicTag(tag) || models.includes(id) || raw === id,
+    );
     if (!entries.length) continue;
+    if (!advanced)
+      entries.sort(
+        (a, b) => (GB(a.size) || Infinity) - (GB(b.size) || Infinity),
+      );
     total += entries.length;
     families++;
     const card = add(cards, "div", "", "card"),
@@ -229,6 +249,7 @@ function renderLibrary() {
       "meta",
     );
     const badge = add(info, "span");
+    const hint = add(info, "div", "", "suggestion");
     const row = add(card, "div", "", "row"),
       sel = add(row, "select"),
       btn = add(row, "button");
@@ -237,20 +258,31 @@ function renderLibrary() {
       const opt = add(
         sel,
         "option",
-        (tag || id) +
-          (size ? " · " + size : "") +
+        (id === recommendation?.id ? "★ " : "") +
+          (versionName(tag) || id) +
+          (size ? " · " + size.replace(/([GM]B)$/, " $1") : "") +
           (models.includes(id) ? " ✓" : ""),
       );
       opt.value = id;
     }
     sel.value =
+      entries.find((x) => x.id === raw)?.id ||
       entries.find((x) => x.id === chosen[key])?.id ||
       entries.find((x) => models.includes(x.id))?.id ||
+      recommendation?.id ||
       entries[0].id;
     const update = () => {
       const id = sel.value,
         ready = models.includes(id);
       rating(badge, entries.find((x) => x.id === id).size, ready);
+      hint.hidden = !recommendation;
+      if (recommendation) {
+        hint.textContent =
+          recommendation.id === id
+            ? "★ Recommended for this PC"
+            : "★ Suggested · " + versionName(recommendation.tag);
+        hint.title = recommendation.fit.why;
+      }
       sel.title = id;
       btn.textContent = ready ? "Chat" : "Download";
       btn.disabled = !!job || !online;
@@ -293,7 +325,9 @@ function renderLibrary() {
           ? "Try All and reset the size filter."
           : /chatgpt|gemini/.test(q)
             ? "Echo uses local models. Search for GPT-OSS from OpenAI or Gemma from Google."
-            : "Try a family name or an exact Ollama tag like qwen3:8b.",
+            : advanced
+              ? "Try a family name or an exact Ollama tag like qwen3:8b."
+              : "Try Advanced versions for technical tags, or enter an exact tag like qwen3:8b.",
     );
     if (custom) {
       const b = add(msg, "button", "Download by tag");
@@ -316,6 +350,7 @@ for (const label of ["All", "General", "Coding", "Reasoning", "Installed"]) {
     renderLibrary();
   };
 }
+$("#advanced").onchange = renderLibrary;
 $("#search").oninput = $("#size").onchange = renderLibrary;
 $("#toggle").onclick = () => {
   $("aside").hidden = !$("aside").hidden;
@@ -378,7 +413,8 @@ function render() {
   sel.hidden = library || !models.length;
   sel.disabled = busy;
   sel.replaceChildren();
-  for (const name of models) add(sel, "option", name).value = name;
+  for (const name of models)
+    add(sel, "option", friendlyModel(name)).value = name;
   sel.value = chat.Model;
   $("#send").textContent = job === "chat" ? "■" : "↑";
   $("#send").ariaLabel = job === "chat" ? "Stop response" : "Send message";

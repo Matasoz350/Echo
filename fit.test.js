@@ -45,3 +45,43 @@ test("uncertain hardware and memory pressure never get green", () => {
     assert.notEqual(fit({ ...pc, ...patch }, "5.2GB").level, "good");
   assert.equal(fit(null, "2GB").level, "unknown");
 });
+const catalog = require("./catalog.json");
+const versions = (key) =>
+  Object.entries(catalog[key]).map(([tag, size]) => ({
+    id: key + ":" + tag,
+    tag,
+    size,
+  }));
+test("every family has a basic version, including the five Gemma tiers", () => {
+  for (const family of Object.keys(catalog))
+    assert.ok(
+      versions(family).some((e) => fit.basicTag(e.tag)),
+      family,
+    );
+  const tiers = versions("gemma4")
+    .filter((e) => fit.basicTag(e.tag))
+    .map((e) => fit.versionName(e.tag));
+  assert.deepEqual(
+    tiers.sort(),
+    [
+      "Ultra Fast · E2B",
+      "Fast · E4B",
+      "Balanced · 12B",
+      "Advanced · 26B",
+      "Maximum Quality · 31B",
+    ].sort(),
+  );
+});
+test("recommendation follows the machine and does not reward large precision variants", () => {
+  const pick = (hardware) =>
+    fit.recommendVersion(versions("gemma4"), hardware, [])?.tag;
+  assert.equal(pick(pc), "12b");
+  assert.equal(pick({ ...pc, GPUs: [{ Vendor: 0x10de, VRAM: 8 * G }] }), "e2b");
+  assert.equal(pick({ ...pc, GPUs: [] }), "e2b");
+  assert.equal(
+    pick({ ...pc, GPUs: [{ Vendor: 0x10de, VRAM: 48 * G }] }),
+    "31b",
+  );
+  assert.equal(pick({ ...pc, ModelDrive: "C:" }), undefined);
+  assert.equal(pick(null), undefined);
+});
