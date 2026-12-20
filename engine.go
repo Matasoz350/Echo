@@ -53,6 +53,9 @@ func database(path string) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	_, err = db.Exec("CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, body TEXT NOT NULL, updated INTEGER); CREATE TABLE IF NOT EXISTS memories(note TEXT PRIMARY KEY)")
+	if err == nil {
+		err = initGraph(db)
+	}
 	return db, err
 }
 func save(db *sql.DB, c conversation) error {

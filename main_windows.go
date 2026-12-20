@@ -29,7 +29,11 @@ var style string
 
 //go:embed logos.svg
 var logos string
-var version = "0.8.0"
+
+//go:embed memory.js
+var memoryScript string
+
+var version = "0.9.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -95,8 +99,27 @@ func main() {
 			w.Dispatch(func() { w.Eval("window.setHardware(" + string(b) + ")") })
 		}()
 	})
+	bind("readAutoMemory", func() (bool, error) {
+		var enabled bool
+		err := db.QueryRow("SELECT NOT EXISTS(SELECT 1 FROM storage WHERE key='autoMemory' AND value='off')").Scan(&enabled)
+		return enabled, err
+	})
+	bind("setAutoMemory", func(enabled bool) error {
+		value := "off"
+		if enabled {
+			value = "on"
+		}
+		_, err := db.Exec("INSERT OR REPLACE INTO storage VALUES('autoMemory',?)", value)
+		return err
+	})
 	bind("listNotes", func() ([]string, error) { return notes(db) })
 	bind("saveNote", func(s string) error { return remember(db, s) })
+	bind("getGraph", func() (memoryGraph, error) { return graph(db) })
+	bind("saveNode", func(old, note, category string, links []int) error { return saveNode(db, old, note, category, links) })
+	bind("moveNode", func(id int, x, y float64) error {
+		_, err := db.Exec("UPDATE nodes SET x=?,y=? WHERE id=?", x, y, id)
+		return err
+	})
 	bind("forgetNote", func(s string) error { _, err := db.Exec("DELETE FROM memories WHERE note=?", s); return err })
 	folder := filepath.Join(root, "Workspace")
 	bind("createDocument", func(name, body string) error { return createDocument(folder, name, body) })
@@ -125,6 +148,6 @@ func main() {
 	defer background.shutdown()
 	bind("startJob", background.start)
 	bind("cancelJob", background.cancel)
-	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
+	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "/*MEMORY*/", memoryScript, "__VERSION__", version).Replace(page))
 	w.Run()
 }

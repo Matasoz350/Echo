@@ -14,7 +14,7 @@ func TestMemories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if remember(db, " ") == nil || remember(db, strings.Repeat("x", 241)) == nil {
+	if remember(db, " ") == nil || remember(db, strings.Repeat("x", 601)) == nil {
 		t.Fatal("invalid note")
 	}
 	for i := 0; i < 12; i++ {
@@ -22,8 +22,8 @@ func TestMemories(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if remember(db, "overflow") == nil {
-		t.Fatal("limit")
+	if changeNote(db, "0", "1") == nil || changeNote(db, "missing", "test") == nil || changeNote(db, "0", "new") != nil {
+		t.Fatal("edit conflict or replacement")
 	}
 	db.Close()
 	db, err = database(p)
@@ -32,7 +32,7 @@ func TestMemories(t *testing.T) {
 	}
 	defer db.Close()
 	n, err := notes(db)
-	if err != nil || len(n) != 12 || n[0] != "0" {
+	if err != nil || len(n) != 12 || n[0] != "new" {
 		t.Fatal(n, err)
 	}
 }
@@ -52,5 +52,54 @@ func TestCreateDocument(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(dir, "Žinutė.md"))
 	if err != nil || string(b) != "hello" {
 		t.Fatal(err)
+	}
+}
+
+func TestMemoryBudget(t *testing.T) {
+	db, err := database(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for i := 0; i < 6; i++ {
+		if err := remember(db, strings.Repeat(strconv.Itoa(i), 600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if remember(db, "overflow") == nil {
+		t.Fatal("overflow")
+	}
+	if changeNote(db, strings.Repeat("0", 600), "short") != nil || remember(db, "more") != nil {
+		t.Fatal("reuse space")
+	}
+}
+func TestGraph(t *testing.T) {
+	db, err := database(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := remember(db, "one"); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveNode(db, "", "two", "Ideas", []int{1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveNode(db, "two", "one", "Home", nil); err == nil {
+		t.Fatal("duplicate")
+	}
+	if err := saveNode(db, "one", "three", "Work", []int{2}); err != nil {
+		t.Fatal(err)
+	}
+	g, err := graph(db)
+	if err != nil || len(g.Links) != 1 || g.Nodes[0].Note != "three" || g.Nodes[1].Category != "Ideas" {
+		t.Fatal(g, err)
+	}
+	if _, err := db.Exec("DELETE FROM memories WHERE note='three'"); err != nil {
+		t.Fatal(err)
+	}
+	g, err = graph(db)
+	if err != nil || len(g.Nodes) != 1 || len(g.Links) != 0 {
+		t.Fatal(g, err)
 	}
 }

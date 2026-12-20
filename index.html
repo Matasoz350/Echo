@@ -250,35 +250,90 @@
       </div>
     </dialog>
     <dialog id="personal" aria-labelledby="personalTitle">
-      <h2 id="personalTitle">Memory &amp; PC</h2>
-      <p>
-        Saved notes go to every local model in every chat. Type “Remember that
-        …” in chat to add one. Forgetting a note leaves old messages intact.
-      </p>
-      <div>
-        <input
-          id="note"
-          aria-label="New memory"
-          placeholder="I prefer short answers"
-          maxlength="240"
-        /><button class="accent" id="remember">Save note</button>
+      <div class="mapbar">
+        <h2 id="personalTitle">Memory</h2>
+        <button id="graphTab">Graph</button><button id="listTab">List</button
+        ><button id="pcTab">PC access</button><span class="space"></span
+        ><button aria-label="Close memory" id="closePersonal">✕</button>
       </div>
-      <section id="notes"></section>
-      <hr />
-      <label
-        ><input id="sharePC" type="checkbox" /> Share PC specs until Echo
-        closes</label
-      >
-      <p>
-        Includes CPU, RAM, graphics and drive space. Attach a text file in chat
-        to share its contents for one reply. Replies can quote your data and
-        stay in history.
-      </p>
-      <button id="folder">Open workspace ↗</button>
-      <div>
-        <span role="status" id="noteStatus"></span
-        ><button id="closePersonal">Done</button>
-      </div>
+      <section id="memPanel">
+        <div class="mapbar">
+          <span id="counts"></span
+          ><input
+            id="findNote"
+            placeholder="Search memories"
+            aria-label="Search memories"
+          /><label
+            title="Also save short statements beginning with I prefer or Call me. Direct Remember requests always save."
+            ><input type="checkbox" id="autoMemory" disabled /> Auto-save
+            preferences</label
+          ><button id="newNote" class="accent">＋ New memory</button>
+        </div>
+        <section id="mapStage">
+          <section id="viewport">
+            <section id="world">
+              <svg id="edges" width="1" height="1"></svg>
+              <section id="dots"></section>
+            </section>
+          </section>
+          <section id="memoryList" hidden></section>
+          <section id="emptyMap" hidden>
+            <h2>Your memory map</h2>
+            <p>
+              Type “Remember that I prefer short answers” in chat<br />or add
+              your first memory here.
+            </p>
+            <button class="accent" id="firstNote">＋ New memory</button>
+          </section>
+          <section id="editor" hidden>
+            <div>
+              <b id="editTitle">Edit memory</b
+              ><button id="cancelEdit" aria-label="Close editor">✕</button>
+            </div>
+            <textarea
+              id="note"
+              rows="5"
+              aria-label="Memory text"
+              placeholder="What should Echo remember?"
+            ></textarea>
+            <label>Group<select id="category"></select></label>
+            <details>
+              <summary>Link to other memories</summary>
+              <section id="linkList"></section>
+            </details>
+            <p>
+              Shared with all local models. Editing or forgetting keeps old chat
+              messages.
+            </p>
+            <div>
+              <button id="forget">Forget</button
+              ><button id="remember" class="accent">Save</button>
+            </div>
+          </section>
+        </section>
+        <div class="mapbar">
+          <section id="legend"></section>
+          <span class="space"></span>
+          <section id="mapTools">
+            <button aria-label="Zoom out" id="zoomOut">−</button
+            ><button aria-label="Zoom in" id="zoomIn">＋</button
+            ><button id="fitMap">Fit</button>
+          </section>
+        </div>
+      </section>
+      <section id="pcPanel" hidden>
+        <label
+          ><input id="sharePC" type="checkbox" /> Share PC specs until Echo
+          closes</label
+        >
+        <p>
+          Includes CPU, RAM, graphics and drive space. Attach a text file in
+          chat to share its contents for one reply. Replies can quote your data
+          and stay in history.
+        </p>
+        <button id="folder">Open workspace ↗</button>
+      </section>
+      <span role="status" id="noteStatus"></span>
     </dialog>
     <dialog id="review" aria-labelledby="reviewTitle">
       <h2 id="reviewTitle">Save to workspace</h2>
@@ -304,6 +359,7 @@
     <script>
       /*FIT*/
       /*SCRIPT*/
+      /*MEMORY*/
     </script>
   </body>
 </html>

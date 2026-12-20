@@ -1022,3 +1022,246 @@ dialog {
 .saveReply {
   margin-top: 14px;
 }
+
+#personal {
+  width: min(1360px, 96vw);
+  height: 89vh;
+  max-width: 96vw;
+  padding: 0;
+  overflow: hidden;
+  background: #101011;
+  box-shadow: 0 24px 80px #000b;
+}
+#personal[open],
+#memPanel,
+#editor:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+#personal div {
+  margin: 0;
+  gap: 8px;
+}
+#personal h2 {
+  font-size: 17px;
+  margin: 0 14px 0 0;
+}
+#personal button,
+#personal input,
+#personal select {
+  font-size: 13px;
+}
+#personal button.current,
+#personal button:hover:not(.accent, .dot) {
+  background: #29292b;
+}
+#memPanel,
+#mapStage,
+#pcPanel {
+  flex: 1;
+  min-height: 0;
+}
+#personal .mapbar {
+  justify-content: flex-start;
+  padding: 9px 16px;
+  border-bottom: 1px solid #29292b;
+  flex-wrap: wrap;
+}
+#counts,
+#legend,
+#noteStatus {
+  color: #aaa;
+  font-size: 12px;
+}
+#noteStatus {
+  padding: 9px 18px;
+  white-space: pre-wrap;
+}
+#findNote {
+  background: #1b1b1d;
+  max-width: 320px;
+  margin-right: auto;
+}
+#mapStage {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 35%, #272729, #141415);
+}
+#viewport,
+#memoryList,
+#emptyMap {
+  position: absolute;
+  inset: 0;
+}
+#viewport {
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+#viewport:active {
+  cursor: grabbing;
+}
+#world {
+  transform-origin: 0 0;
+  position: absolute;
+}
+#edges {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-width: 1.4;
+}
+#personal .dot {
+  position: absolute;
+  border-radius: 50%;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  transform: translate(-50%, -50%);
+  background: var(--color);
+  box-shadow:
+    0 0 0 2px #1119,
+    0 0 14px #fff1;
+  transition: opacity 0.15s;
+}
+.dot span {
+  position: absolute;
+  top: calc(100% + 5px);
+  color: #eee;
+  font-size: 11px;
+  background: #0d0d0dd9;
+  border-radius: 4px;
+  padding: 2px 6px;
+  max-width: 148px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dot:hover,
+.dot:focus {
+  z-index: 3;
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.dot:hover span {
+  white-space: normal;
+  width: 180px;
+  background: #050505;
+}
+#legend,
+#mapTools {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#legend span:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color);
+  margin-right: 6px;
+}
+#mapTools {
+  gap: 2px;
+}
+#editor {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  max-height: calc(100% - 24px);
+  width: min(330px, 94%);
+  padding: 16px;
+  gap: 12px;
+  overflow: auto;
+  background: #111;
+  border: 1px solid #414141;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px #0008;
+}
+#editor label,
+#editor summary {
+  font-size: 13px;
+  color: #ccc;
+  cursor: pointer;
+}
+#editor select {
+  background: #242424;
+  margin-left: 12px;
+}
+#editor p {
+  margin: 0;
+  font-size: 12px;
+}
+#editor #note {
+  min-height: 105px;
+  flex: none;
+  resize: vertical;
+  font-size: 14px;
+}
+#linkList {
+  max-height: 145px;
+  overflow: auto;
+}
+#linkList label {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding-top: 8px;
+}
+#linkList input {
+  flex: none;
+}
+#memoryList,
+#pcPanel {
+  padding: 20px;
+  overflow: auto;
+  background: #111;
+}
+#memoryList button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 18px;
+  border-bottom: 1px solid #272727;
+  padding: 15px;
+  white-space: pre-wrap;
+}
+#memoryList button span:first-child {
+  flex: 0 0 94px;
+}
+#emptyMap:not([hidden]) {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+#emptyMap p {
+  line-height: 1.7;
+}
+.receipt,
+.receipt button {
+  font-size: 12px;
+  color: #aaa;
+}
+.receipt {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  gap: 10px;
+}
+.receipt button {
+  color: #eee;
+  padding: 2px 6px;
+}
+.mapbar label {
+  font-size: 12px;
+  color: #ccc;
+  cursor: pointer;
+}
+#autoMemory {
+  vertical-align: middle;
+}
