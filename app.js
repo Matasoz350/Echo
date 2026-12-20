@@ -18,21 +18,55 @@ const names = {
   glm: "GLM",
 };
 const providers = [
-  [/^deepseek/, "DeepSeek", "#1674fa"],
-  [/^gpt/, "OpenAI", "#21232c"],
-  [/^qwen|qwq/, "Alibaba", "#7443ee"],
-  [/gemma/, "Google", "#168fc6"],
-  [/llama/, "Meta", "#157af0"],
-  [/mistral|ministral|magistral|mixtral|devstral/, "Mistral AI", "#ea6600"],
-  [/^phi/, "Microsoft", "#03867d"],
-  [/granite/, "IBM", "#324eb6"],
-  [/^olmo/, "Ai2", "#087764"],
-  [/^glm/, "Z.ai", "#293045"],
-  [/^falcon/, "TII", "#3258bf"],
-  [/^smollm/, "Hugging Face", "#b87a07"],
-  [/hermes/, "Nous Research", "#684bc4"],
+  [/^deepseek/, "DeepSeek", "deepseek"],
+  [/^gpt/, "OpenAI", "openai"],
+  [/^qwen|^qwq/, "Alibaba", "qwen"],
+  [/^smallthinker/, "Qwen based", "qwen"],
+  [/gemma/, "Google", "gemma"],
+  [/^gemini/, "Google", "gemini"],
+  [/^tinyllama/, "Llama architecture", "meta"],
+  [/llama/, "Meta", "meta"],
+  [/mistral|ministral|magistral|mixtral|devstral/, "Mistral AI", "mistral"],
+  [/^phi/, "Microsoft", "microsoft"],
+  [/granite/, "IBM", "ibm"],
+  [/^olmo/, "Ai2", "ai2"],
+  [/^glm/, "Z.ai", "zai"],
+  [/^falcon/, "TII", "tii"],
+  [/^smollm/, "Hugging Face", "huggingface"],
+  [/hermes/, "Nous Research", "nousresearch"],
 ];
+function brand(key) {
+  return (
+    providers.find(([re]) => re.test(key.toLowerCase())) || [
+      null,
+      "Ollama",
+      "ollama",
+    ]
+  );
+}
+function logo(container, model) {
+  const ns = "http://www.w3.org/2000/svg",
+    svg = document.createElementNS(ns, "svg"),
+    use = document.createElementNS(ns, "use");
+  use.setAttribute("href", model ? "#logo-" + brand(model)[2] : "#mark");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(use);
+  container.replaceChildren(svg);
+}
+function showModel() {
+  const active = models.includes(chat.Model) ? chat.Model : "";
+  $("#modelLogo").hidden = library || !active;
+  logo($("#modelLogo"), active);
+  logo($("#heroIcon"), active);
+  $("#welcome h1").textContent = active ? title(active.split(":")[0]) : "Echo";
+  $("#welcome p").textContent = !online
+    ? "Start Ollama to connect."
+    : active
+      ? active
+      : "Choose a local model to get started.";
+}
 function title(key) {
+  if (key === "smallthinker") return "SmallThinker";
   if (key === "deepseek-r1") return "DeepSeek R1";
   if (key === "gpt-oss") return "GPT-OSS";
   return key
@@ -98,11 +132,7 @@ function renderLibrary() {
     const category = kindOf(key);
     if (filter !== "All" && filter !== "Installed" && category !== filter)
       continue;
-    const [, provider, color] = providers.find(([re]) => re.test(key)) || [
-      null,
-      "Ollama",
-      "#657389",
-    ];
+    const [, provider] = brand(key);
     const label = title(key);
     const entries = Object.entries(tags)
       .map(([tag, size]) => ({ id: key + (tag ? ":" + tag : ""), tag, size }))
@@ -117,13 +147,7 @@ function renderLibrary() {
     families++;
     const card = add(cards, "div", "", "card"),
       top = add(card, "div", "", "row");
-    const tile = add(top, "div", label[0], "tile");
-    tile.style.background =
-      "linear-gradient(145deg, " +
-      color +
-      ",color-mix(in srgb," +
-      color +
-      ",white 33%))";
+    logo(add(top, "div", "", "tile"), key);
     const info = add(top, "div");
     add(info, "b", label);
     add(
@@ -228,28 +252,6 @@ $("#toggle").onclick = () => {
   $("aside").hidden = !$("aside").hidden;
   render();
 };
-darkMode().then((value) =>
-  document.documentElement.classList.toggle("dark", value),
-);
-$("#theme").onclick = () =>
-  setDarkMode(document.documentElement.classList.toggle("dark")).catch((e) =>
-    warn(String(e)),
-  );
-for (let i = 0; i < 35; i++) {
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  let d = "";
-  for (let x = 0; x <= 164; x += 2) {
-    const t = x / 164,
-      a = Math.sin(t * Math.PI) ** 1.4;
-    const y =
-      53 +
-      a * (33 * Math.sin(t * 7 + i * 0.103) + 12 * Math.cos(10 * t - i * 0.05));
-    d += (x ? "L" : "M") + (x + 8) + " " + y;
-  }
-  path.setAttribute("d", d);
-  path.setAttribute("opacity", 0.47);
-  $(".hero g").append(path);
-}
 let chats = [],
   models = [],
   job = "",
@@ -297,11 +299,7 @@ function render() {
   $("#feed").hidden = !chat.Messages.length;
   $("#welcome").hidden = !!chat.Messages.length;
   if (models.length && !models.includes(chat.Model)) chat.Model = models[0];
-  $("#welcome p").textContent = !online
-    ? "Start Ollama, then refresh your models."
-    : models.length
-      ? "Chat locally with " + chat.Model
-      : "Download a model to start chatting.";
+  showModel();
   $("#browse").hidden = !!models.length && !$("aside").hidden;
   $("#compose").hidden = !models.length || !online;
   $("#delete").hidden = library || !chat.Messages.length;
@@ -450,7 +448,10 @@ $("#back").onclick =
     };
 $("#refresh").onclick = () => start("scan");
 $("#cancel").onclick = () => cancelJob();
-$("#active").onchange = (e) => (chat.Model = e.target.value);
+$("#active").onchange = (e) => {
+  chat.Model = e.target.value;
+  showModel();
+};
 $("#delete").onclick = async () => {
   if (!confirm("Delete this conversation from Echo?")) return;
   const id = chat.ID;

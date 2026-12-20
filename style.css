@@ -5,28 +5,26 @@
   display: none !important;
 }
 :root {
-  color-scheme: light;
-  --bg: #fff;
-  --ink: #1d1d21;
-  --sub: #696a74;
-  --side: #f3f5f9;
-  --line: #151c3417;
-  --tint: #0071e3;
-  --pill: #e7f1ff;
-  --hover: #191f3610;
-  --shadow: 0 6px 24px #1729500c, 0 1px 5px #1729500a;
-}
-:root.dark {
   color-scheme: dark;
-  --bg: #1c1c1e;
+  accent-color: #aaa;
+  --bg: #000;
+  --side: #080808;
   --ink: #fafafa;
-  --sub: #afafb7;
-  --side: #151517;
-  --line: #ffffff20;
-  --tint: #65b5ff;
-  --pill: #173553;
-  --hover: #ffffff13;
-  --shadow: 0 6px 26px #0002;
+  --sub: #999;
+  --line: #252525;
+  --tint: #fff;
+  --hover: #191919;
+  --pill: #202020;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  scrollbar-color: #383838 transparent;
+}
+::selection {
+  background: #eee;
+  color: #000;
+}
+body > svg {
+  position: absolute;
+  pointer-events: none;
 }
 body {
   margin: 0;
@@ -54,7 +52,7 @@ textarea {
 button,
 select,
 input {
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 8px 11px;
 }
 button,
@@ -89,16 +87,14 @@ select:disabled {
   outline: 2px solid var(--tint);
   outline-offset: 1px;
 }
-.accent,
-#filters .current {
-  background: #0071e3;
-  color: white;
-  border-radius: 22px;
-  padding: 10px 20px;
+.accent {
+  background: #fafafa;
+  color: #080808;
   font-weight: 600;
+  padding: 10px 16px;
 }
 .accent:hover {
-  background: #007bf6;
+  background: #d7d7d7;
 }
 aside,
 main,
@@ -110,8 +106,7 @@ main,
 }
 aside {
   padding: 24px 14px 14px;
-  background:
-    linear-gradient(145deg, #8ab9ff14, transparent 58%, #bdb4ff11), var(--side);
+  background: var(--side);
   flex: 0 0 clamp(186px, 21vw, 264px);
   border-right: 1px solid var(--line);
   gap: 4px;
@@ -130,14 +125,15 @@ dialog div {
   gap: 10px;
 }
 strong {
-  font-size: 23px;
-  letter-spacing: -0.9px;
-  margin: 0 10px 23px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  margin: 0 10px 26px;
+  gap: 12px;
 }
 strong svg {
-  width: 34px;
-  height: 34px;
-  filter: drop-shadow(0 3px 4px #496bff29);
+  width: 26px;
+  height: 26px;
 }
 button svg {
   width: 19px;
@@ -171,10 +167,30 @@ header,
 .meta {
   color: var(--sub);
 }
+small,
+.build,
+.fine,
+article:before,
+#welcome p,
+#progress {
+  font: 11px/1.5 var(--mono);
+  letter-spacing: 0.07em;
+}
+small,
+.build,
+article:before {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
 small {
-  font-size: 12px;
-  font-weight: 600;
-  margin: 24px 11px 6px;
+  margin: 28px 11px 6px;
+}
+nav button {
+  color: #aaa;
+}
+nav button:hover,
+nav button.current {
+  color: #fff;
 }
 nav,
 #models,
@@ -212,16 +228,17 @@ footer {
   display: inline-block;
   width: 7px;
   height: 7px;
-  background: #ff9e22;
+  border: 1px solid #888;
   border-radius: 50%;
-  margin-right: 7px;
+  margin-right: 9px;
 }
 #state.live:before {
-  background: #31c873;
-  box-shadow: 0 0 0 3px #30d15819;
+  background: white;
+  border-color: white;
 }
 header {
   height: 62px;
+  border-bottom: 1px solid var(--line);
   padding: 0 18px;
   flex-shrink: 0;
   gap: 3px;
@@ -236,7 +253,7 @@ footer button {
   color: var(--ink);
 }
 #notice {
-  background: #ffb02126;
+  background: #202020;
   padding: 12px 22px;
   overflow-wrap: anywhere;
   max-height: 24%;
@@ -257,20 +274,54 @@ footer button {
   overflow: auto;
 }
 #welcome {
-  text-align: center;
   margin: auto auto 0;
-  padding: 16px 10px 22px;
-  width: 100%;
-}
-#welcome:last-of-type {
-  margin-bottom: auto;
+  width: min(91%, 760px);
+  padding: 24px 4px 18px;
 }
 #chat:has(#compose[hidden]) #welcome {
   margin-bottom: auto;
 }
-.hero {
-  height: 108px;
-  filter: drop-shadow(0 12px 18px #666eff36);
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.identity small {
+  margin: 0;
+  color: #939393;
+  font-size: 10px;
+}
+.identity h1 {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+#modelLogo {
+  margin-left: 14px;
+  width: 21px;
+  height: 21px;
+  color: white;
+}
+#heroIcon {
+  width: 55px;
+  height: 55px;
+  flex-shrink: 0;
+}
+.tile svg,
+#modelLogo svg,
+#heroIcon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#welcome p {
+  margin: 16px 0 0;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.build {
+  font-size: 10px;
+  margin: 0 8px;
+  color: #919191;
 }
 h1,
 h2,
@@ -288,7 +339,7 @@ p {
   line-height: 1.55;
 }
 #browse {
-  margin: 20px auto 0;
+  margin: 20px 0 0;
 }
 #compose {
   flex-shrink: 0;
@@ -298,23 +349,17 @@ p {
   padding-top: 8px;
 }
 .box,
-.card,
 dialog {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  padding: 18px;
-  border-radius: 22px;
-  box-shadow: var(--shadow);
+  background: #0b0b0b;
+  border: 1px solid #343434;
+  border-radius: 12px;
 }
 .box {
-  padding: 17px 16px 15px 20px;
+  padding: 18px;
   align-items: flex-end;
 }
 .box:focus-within {
-  border-color: #65aaff;
-  box-shadow:
-    0 0 0 3px #3891ff12,
-    var(--shadow);
+  border-color: #777;
 }
 textarea {
   resize: none;
@@ -345,98 +390,130 @@ article {
   margin: 15px 0 30px;
   font-size: 16px;
 }
-article.user {
-  background: var(--side);
-  margin-left: auto;
-  border-radius: 21px;
-  padding: 12px 18px;
-  max-width: 85%;
-  width: fit-content;
+article {
+  padding: 22px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+article:last-child {
+  border-bottom: 0;
+}
+article:before {
+  display: block;
+  margin-bottom: 12px;
+  color: #aaa;
+  content: "You";
 }
 article.assistant:before {
-  display: block;
   content: "Echo";
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--tint);
-  margin-bottom: 6px;
+  color: #fff;
+}
+article.user {
+  color: #c3c3c3;
 }
 .wrap {
   width: min(90%, 1100px);
-  padding: 12px 0 40px;
+  padding: 34px 0 40px;
 }
 .tools {
   margin: 22px 0 12px;
 }
 .tools > * {
-  background: var(--side);
-  padding: 11px 14px;
+  background: #101010;
+  border: 1px solid var(--line);
+  padding: 10px 14px;
 }
 input {
   flex: 1;
 }
 #filters {
-  gap: 4px;
+  gap: 20px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  border-bottom: 1px solid #353535;
 }
-#filters button,
-#filters .current {
-  padding: 6px 12px;
-  border-radius: 20px;
+#filters button {
+  padding: 10px 0 12px;
+  color: #aaa;
   font-size: 13px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
 }
-#cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 312px), 1fr));
-  gap: 15px;
+#filters button:hover,
+#filters .current {
+  color: #fff;
+  background: none;
+}
+#filters .current {
+  border-bottom-color: #fff;
 }
 .card {
-  border-radius: 19px;
-  padding: 18px;
+  padding: 19px 0;
   min-width: 0;
+  border-bottom: 1px solid var(--line);
+}
+.card:has(.row) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(260px, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+.row {
+  min-width: 0;
+  gap: 14px;
 }
 .tile {
-  display: grid;
-  place-items: center;
-  color: #fff;
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  font-weight: 650;
-  font-size: 20px;
+  width: 33px;
+  height: 33px;
   flex: none;
-  box-shadow: inset 0 1px 2px #fff6;
+  margin: 0 6px;
+  color: #fafafa;
 }
 .card b {
   font-size: 16px;
-  letter-spacing: -0.45px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
   overflow-wrap: anywhere;
 }
 .meta {
   font-size: 12px;
-  margin-top: 2px;
-}
-.row + .row {
-  margin-top: 16px;
+  margin-top: 3px;
 }
 .card select {
-  background: var(--side);
+  background: #101010;
   flex: 1;
-  font-size: 13px;
+  font-size: 12px;
+  font-family: var(--mono);
   text-overflow: ellipsis;
+  border: 1px solid var(--line);
+  height: 36px;
 }
 .card button {
-  color: var(--tint);
-  background: var(--pill);
-  border-radius: 18px;
-  padding: 7px 14px;
+  color: #eee;
+  border: 1px solid #414141;
   font-size: 13px;
-  font-weight: 600;
+  padding: 7px 14px;
+  min-width: 96px;
+  height: 36px;
 }
 .card button:hover {
-  background: #0071e3;
-  color: white;
+  color: #000;
+  background: #eee;
+}
+.card:not(:has(.row)) button {
+  margin-top: 14px;
+}
+option {
+  background: #111;
+  color: #fff;
+}
+@media (max-width: 900px) {
+  .card:has(.row) {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .row + .row {
+    margin-left: 59px;
+  }
 }
 #transfer {
   border-top: 1px solid var(--line);
@@ -455,21 +532,18 @@ dialog {
   overflow-wrap: anywhere;
 }
 dialog::backdrop {
-  background: #11182645;
+  background: #000a;
   backdrop-filter: blur(8px);
 }
 dialog div {
   margin-top: 22px;
 }
 @media (max-height: 600px) {
-  .hero {
-    height: 68px;
-  }
   header {
     height: 50px;
   }
   #welcome {
-    padding: 6px;
+    padding: 6px 4px;
   }
   #compose {
     padding-bottom: 10px;

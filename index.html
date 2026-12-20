@@ -12,30 +12,13 @@
     </style>
   </head>
   <body>
+    <!--LOGOS-->
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
-        <linearGradient id="glass" x2="1" y2="1">
-          <stop stop-color="#55dfff" />
-          <stop offset=".46" stop-color="#307aff" />
-          <stop offset=".75" stop-color="#9456ff" />
-          <stop offset="1" stop-color="#ff97de" />
-        </linearGradient>
-        <symbol id="mark" viewBox="0 0 64 64">
-          <rect
-            x="1"
-            y="1"
-            width="62"
-            height="62"
-            rx="18"
-            fill="url(#glass)"
-            stroke="#fff5"
-          />
+        <symbol id="mark" viewBox="0 0 32 32">
           <path
-            d="M13 29v6M20 22v20M28 14v36M36 21v22M44 17v30M51 28v8"
-            stroke="white"
-            fill="none"
-            stroke-width="4"
-            stroke-linecap="round"
+            fill="currentColor"
+            d="M6 3H32L28 9H2ZM6 13H27L23 19H2ZM6 23H32L28 29H2Z"
           />
         </symbol>
         <symbol id="grid" viewBox="0 0 24 24">
@@ -48,19 +31,19 @@
     </svg>
     <aside>
       <strong
-        ><svg><use href="#mark" /></svg>Echo</strong
+        ><svg><use href="#mark" /></svg>ECHO</strong
       >
       <button id="new">
         <svg viewBox="0 0 24 24">
           <path
             d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7M10 14l1-4 9-9 3 3-9 9z"
           /></svg
-        >New chat
+        >New session
       </button>
       <button id="library">
         <svg><use href="#grid" /></svg>Model library
       </button>
-      <small>Recent</small>
+      <small>History</small>
       <nav></nav>
       <footer>
         <span id="state"></span
@@ -83,7 +66,7 @@
             <path d="M9 4v16" />
           </svg>
         </button>
-        <button id="back">‹　Chat</button
+        <button id="back">‹　Chat</button><span id="modelLogo" hidden></span
         ><select id="active" aria-label="Chat model"></select>
         <div class="space"></div>
         <button id="delete" title="Delete chat" aria-label="Delete chat">
@@ -91,32 +74,21 @@
             <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
           </svg>
         </button>
-        <button
-          id="theme"
-          title="Switch appearance"
-          aria-label="Switch appearance"
-        >
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="9" />
-            <path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z" />
-          </svg>
-        </button>
+        <span class="build">ECHO / __VERSION__</span>
       </header>
       <div id="notice" hidden role="alert"></div>
       <section id="chat">
         <div id="feed" hidden></div>
         <div id="welcome">
-          <svg class="hero" viewBox="0 0 180 106" aria-hidden="true">
-            <g
-              fill="none"
-              stroke="url(#glass)"
-              stroke-width="2.4"
-              stroke-linecap="round"
-            ></g>
-          </svg>
-          <h1>How can I help?</h1>
+          <div class="identity">
+            <div id="heroIcon"></div>
+            <div>
+              <small>Local workspace</small>
+              <h1>Echo</h1>
+            </div>
+          </div>
           <p></p>
-          <button class="accent" id="browse">Explore models</button>
+          <button class="accent" id="browse">Browse models</button>
         </div>
         <div id="compose" hidden>
           <div class="box">
@@ -124,13 +96,15 @@
               rows="2"
               maxlength="16000"
               aria-label="Message"
-              placeholder="Ask Echo anything…"
+              placeholder="Enter a prompt…"
             ></textarea
             ><button class="accent" id="send" aria-label="Send message">
               ↑
             </button>
           </div>
-          <div class="fine">Chats stay on this PC</div>
+          <div class="fine">
+            Enter to run　 /　 Shift + Enter for a new line
+          </div>
         </div>
       </section>
       <section id="models" hidden>

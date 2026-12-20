@@ -4,12 +4,14 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"golang.org/x/sys/windows"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"unsafe"
 
 	webview "github.com/jchv/go-webview2"
 )
@@ -22,7 +24,24 @@ var script string
 
 //go:embed style.css
 var style string
-var version = "0.2.0"
+
+//go:embed logos.svg
+var logos string
+var version = "0.3.0"
+
+// Older Windows versions ignore unsupported caption attributes.
+func darkCaption(hwnd uintptr) {
+	proc := windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	if proc.Find() != nil {
+		return
+	}
+	for _, attr := range []struct {
+		id    uintptr
+		value uint32
+	}{{20, 1}, {35, 0}, {36, 0xffffff}} {
+		proc.Call(hwnd, attr.id, uintptr(unsafe.Pointer(&attr.value)), 4)
+	}
+}
 
 func main() {
 	runtime.LockOSThread()
@@ -35,6 +54,7 @@ func main() {
 		panic("WebView2 unavailable")
 	}
 	defer w.Destroy()
+	darkCaption(uintptr(w.Window()))
 	w.SetSize(740, 520, webview.HintMin)
 	db, e := database(filepath.Join(root, "echo.db"))
 	if e != nil {
@@ -48,17 +68,6 @@ func main() {
 			panic(e)
 		}
 	}
-	bind("darkMode", func() bool { _, err := os.Stat(filepath.Join(root, "dark-mode")); return err == nil })
-	bind("setDarkMode", func(dark bool) error {
-		path := filepath.Join(root, "dark-mode")
-		if dark {
-			return os.WriteFile(path, []byte("1"), 0600)
-		}
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		return nil
-	})
 	bind("loadChats", func() ([]conversation, error) { return history(db) })
 	bind("saveChat", func(c conversation) error { return save(db, c) })
 	bind("removeChat", func(id string) error { _, e := db.Exec("DELETE FROM chats WHERE id=?", id); return e })
@@ -103,6 +112,6 @@ func main() {
 		}()
 		return true
 	})
-	w.SetHtml(strings.NewReplacer("/*STYLE*/", style, "/*CATALOG*/", catalog, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
+	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
 	w.Run()
 }

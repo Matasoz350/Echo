@@ -21,3 +21,7 @@ GitHub Actions tests and packages each main push. Bump version in main_windows.g
 Browse 46 families and 708 local variants, including alternative quantizations of the same model. Search by model or provider, filter by task and file size, then use the version menu to choose a download. The catalog is a snapshot of the [Ollama library](https://ollama.com/library). Download sizes, availability and runtime requirements can change. Some variants need more RAM or GPU memory than a typical laptop provides.
 
 For a missing version, clear filters and search for an exact local tag in the form model:version. Custom downloads use the default Ollama library. ChatGPT and Gemini accounts are not connected. Echo supports text input only, even when a model supports other formats.
+
+## Appearance in 0.3.0
+
+Echo uses a black workspace, a plain text transcript and a compact model list. Monochrome icons from [Lobe Icons](https://github.com/lobehub/lobe-icons) are embedded in the executable. Model families use a family, provider or base model mark. Unrecognized custom models use the Ollama logo. An icon does not imply a cloud connection.
