@@ -52,7 +52,11 @@ Keep Echo open while using the library, storage page, history or another convers
 
 Echo requests direct replies on Gemma 4 and Qwen 3 and asks Ollama to retain a loaded model for five minutes. Since 0.9.1 Echo requests 4,096 tokens of context for Gemma 4 up to 6,400 bytes of message text, then uses Ollama's default. Echo asks for half the logical processors, capped at eight CPU threads. GPU processing is still handled by Ollama. Echo displays the first words immediately and batches subsequent updates roughly every 50 ms. The two-minute first-response timeout ends when visible text starts. Very large models can still take time to load or use CPU memory.
 
-## Memory and PC access in 0.9.0
+## Memory and PC access in 0.9.2
+
+Echo splits saved paragraphs into editable facts locally. For example, “I enjoy hiking, drawing and music” makes three bubbles, each with its own text. The same rules apply to chat saves and the editor. They recognize sentence breaks, common introductions and lists. Put each fact on a new line for exact boundaries when the wording is ambiguous. Click View to highlight the results. Undo removes only new entries from that save.
+
+On first launch Echo splits existing compound notes in the local database. The first new fact keeps the old position and manual links. If there is no room to expand a note, the original stays intact. The chat transcript is unchanged.
 
 - Type “Remember that I prefer short answers” in chat. Echo saves the note before requesting the reply and shows an inline receipt with Undo. Auto-save also recognizes short “I prefer” statements and full introductions beginning with “Call me” or “Every time you chat with me call me”. Switch it off in Memory & PC to save only direct requests and manual entries. Recognition uses English phrase patterns. Only typed user text triggers a save.
 - In 0.9.1 use **Save to memory** below your own earlier message to save it without retyping. A follow-up such as “add these things to memories” saves the preceding user message directly, skipping model responses and repeated save commands. This local action stays out of the conversation history. Look for **Added to memory** or **Already in memory** and click **View** to verify. The model cannot write notes itself.

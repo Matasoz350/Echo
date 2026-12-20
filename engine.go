@@ -57,6 +57,9 @@ func database(path string) (*sql.DB, error) {
 	if err == nil {
 		err = initGraph(db)
 	}
+	if err == nil {
+		err = migrateFacts(db)
+	}
 	return db, err
 }
 func save(db *sql.DB, c conversation) error {

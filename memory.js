@@ -21,17 +21,14 @@ function showReceipt(m, node) {
 }
 function paintReceipt(r) {
   r.el.textContent = r.status;
-  if (r.saved || r.status === "Already in memory") {
-    add(r.el, "button", "View").onclick = async () => {
-      personal("list");
-      $("#findNote").value = r.note.slice(0, 40).split("\n")[0];
-      filterMap();
-    };
+  if (r.ids?.length) {
+    add(r.el, "button", "View").onclick = () => personal("graph", r.ids);
   }
   if (r.saved)
     add(r.el, "button", "Undo").onclick = async () => {
       try {
-        await forgetNote(r.note);
+        await undoFacts(r.added);
+        r.ids = [];
         r.saved = false;
         r.status = "Removed from memory";
         paintReceipt(r);
@@ -55,12 +52,16 @@ function captureMemory(
   showReceipt(m, node);
   r.pending = (async () => {
     try {
-      if ((await listNotes()).includes(note)) r.status = "Already in memory";
-      else {
-        await saveNote(note);
-        r.status = "✓ Added to memory";
-        r.saved = true;
-      }
+      const { Added, IDs } = await saveFacts(note);
+      r.ids = IDs;
+      r.added = Added;
+      r.saved = Added.length > 0;
+      r.status =
+        Added.length === 0
+          ? "Already in memory"
+          : Added.length === 1
+            ? "✓ Added to memory"
+            : "✓ Added " + Added.length + " memories";
     } catch (e) {
       r.status = "Memory not saved · " + String(e);
     }
@@ -82,6 +83,9 @@ function memoryFollowUp(messages, text) {
 }
 const colors = {
   Personal: "#ddb7a6",
+  Interests: "#85c8ab",
+  Sports: "#e3a276",
+  Language: "#92c4dd",
   Preferences: "#cdb2d9",
   Work: "#dda0a3",
   Learning: "#e5cf86",
@@ -90,6 +94,14 @@ const colors = {
   Other: "#999ea9",
 };
 function groupFor(s) {
+  if (/\b(language|languages|speak|write in|translate|kalba|kalbu)\b/i.test(s))
+    return "Language";
+  if (/^(?:I play |Sport:|žaidžiu )|\b(sports?|sporty|athletic)\b/i.test(s))
+    return "Sports";
+  if (
+    /^(?:I (?:love|enjoy|collect) |Hobby:|Interest:|(?:aš )?mėgstu )/i.test(s)
+  )
+    return "Interests";
   if (/\b(prefer|like|love|hate|always|never|answers?|responses?)\b/i.test(s))
     return "Preferences";
   if (/\b(pc|gpu|cpu|laptop|computer|windows|linux|phone)\b/i.test(s))
@@ -124,12 +136,12 @@ function tab(name) {
   $("#memoryList").hidden = name !== "list";
   if (name === "graph") fitMap();
 }
-function personal(name = "graph") {
+function personal(name = "graph", highlight = []) {
   $("#personal").showModal();
   $("#findNote").value = "";
   editor.hidden = true;
   tab(name);
-  reloadMap(true).catch(noteError);
+  reloadMap(true, highlight).catch(noteError);
 }
 function transform() {
   world.style.transform =
@@ -206,7 +218,52 @@ function filterMap() {
     links.length +
     " links";
 }
-async function reloadMap(fit) {
+function bubbleLabel(text) {
+  const concise = text
+    .replace(
+      /^(?:I (?:love|enjoy|play|like|live in|am|prefer|speak) |My (?:main language|name|birthday) is |(?:Hobby|Interest|Sport|Language): )/i,
+      "",
+    )
+    .trim();
+  const label = concise || text;
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+// Reserve space for both the bubble and its caption. Respect positions the
+// user chose, then place each group around its own center.
+function arrangeGroups(groups) {
+  const occupied = [];
+  for (const n of nodes)
+    if (n.X != null && n.Y != null) {
+      n.x = n.X;
+      n.y = n.Y;
+      occupied.push(n);
+    }
+  const ordered = [...groups.values()].sort((a, b) => b.length - a.length);
+  let index = 0;
+  for (const items of ordered) {
+    const angle = (index++ * 2 * Math.PI) / ordered.length;
+    const radius =
+      ordered.length === 1 ? 0 : Math.max(145, ordered.length * 42);
+    const cx = radius * Math.cos(angle),
+      cy = radius * 0.57 * Math.sin(angle);
+    let k = 0;
+    for (const n of items) {
+      if (n.x != null) continue;
+      do {
+        const distance = Math.sqrt(k);
+        n.x = cx + distance * 82 * Math.cos(k * 2.4);
+        n.y = cy + distance * 36 * Math.sin(k * 2.4);
+        k++;
+      } while (
+        occupied.some(
+          (o) => Math.abs(n.y - o.y) < 66 && Math.abs(n.x - o.x) < 156,
+        )
+      );
+      occupied.push(n);
+    }
+  }
+}
+async function reloadMap(fit, highlight = []) {
   const data = await getGraph();
   nodes = data.Nodes;
   const byID = new Map(nodes.map((n) => [n.ID, n]));
@@ -223,18 +280,11 @@ async function reloadMap(fit) {
     if (!groups.has(n.group)) groups.set(n.group, []);
     groups.get(n.group).push(n);
   }
-  let index = 0;
+  arrangeGroups(groups);
   for (const [group, items] of groups) {
     const label = add($("#legend"), "span", group);
     label.style.setProperty("--color", colors[group]);
-    const angle = (index++ * 2 * Math.PI) / groups.size;
-    const radius = groups.size === 1 ? 0 : Math.max(215, groups.size * 72);
     items.forEach((n, i) => {
-      const theta = i * 2.4,
-        dist = 100 * Math.sqrt(i);
-      n.x = n.X ?? radius * Math.cos(angle) + dist * 1.6 * Math.cos(theta);
-      n.y =
-        n.Y ?? radius * 0.72 * Math.sin(angle) + dist * 0.83 * Math.sin(theta);
       if (
         i &&
         !links.some(
@@ -255,7 +305,9 @@ async function reloadMap(fit) {
         11 + links.filter((l) => l.a === n || l.b === n).length * 2,
       ) + "px",
     );
-    add(dot, "span", n.Note);
+    dot.setAttribute("aria-label", n.Note);
+    dot.classList.toggle("recent", highlight.includes(n.ID));
+    add(dot, "span", bubbleLabel(n.Note));
     position(n);
     const row = (n.row = add($("#memoryList"), "button"));
     add(row, "span", n.group).style.color = colors[n.group];
@@ -363,7 +415,7 @@ async function finishEdit(remove) {
       for (const c of chats)
         for (const m of c.Messages) {
           const r = receipts.get(m);
-          if (r?.saved && r.note === old) {
+          if (r?.saved && r.added.some((f) => f.Note === old)) {
             r.saved = false;
             r.status = remove ? "Removed from memory" : "Memory edited";
             paintReceipt(r);

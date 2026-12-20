@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"testing"
 )
 
+func remember(db *sql.DB, s string) error { return changeNote(db, "", s) }
 func TestMemories(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "echo.db")
 	db, err := database(p)
@@ -111,7 +113,7 @@ func TestProfileVisibleAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile := "Every time we chat call me River. " + strings.Repeat("I enjoy art. ", 24) + "My main language is Italian."
-	if err = remember(db, profile); err != nil {
+	if _, err = saveFacts(db, profile); err != nil {
 		t.Fatal(err)
 	}
 	if err = db.Close(); err != nil {
@@ -123,11 +125,11 @@ func TestProfileVisibleAfterRestart(t *testing.T) {
 	}
 	defer db.Close()
 	g, err := graph(db)
-	if err != nil || len(g.Nodes) != 1 || g.Nodes[0].Note != profile {
+	if err != nil || len(g.Nodes) != 3 || g.Nodes[0].Note != "Call me River" {
 		t.Fatal(g, err)
 	}
 	n, err := notes(db)
-	if err != nil || len(n) != 1 || n[0] != profile {
+	if err != nil || len(n) != 3 || n[1] != "I enjoy art" {
 		t.Fatal(n, err)
 	}
 }

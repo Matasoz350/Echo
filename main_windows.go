@@ -36,7 +36,7 @@ var memoryScript string
 //go:embed memory_rules.js
 var memoryRules string
 
-var version = "0.9.1"
+var version = "0.9.2"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -116,7 +116,8 @@ func main() {
 		return err
 	})
 	bind("listNotes", func() ([]string, error) { return notes(db) })
-	bind("saveNote", func(s string) error { return remember(db, s) })
+	bind("saveFacts", func(s string) (factResult, error) { return saveFacts(db, s) })
+	bind("undoFacts", func(added []savedFact) error { return undoFacts(db, added) })
 	bind("getGraph", func() (memoryGraph, error) { return graph(db) })
 	bind("saveNode", func(old, note, category string, links []int) error { return saveNode(db, old, note, category, links) })
 	bind("moveNode", func(id int, x, y float64) error {

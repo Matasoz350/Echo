@@ -1145,10 +1145,9 @@ dialog {
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
-.dot:hover span {
-  white-space: normal;
-  width: 180px;
-  background: #050505;
+#personal .dot.recent {
+  outline: 1px solid var(--color);
+  outline-offset: 4px;
 }
 #legend,
 #mapTools {

@@ -26,9 +26,7 @@ func notes(db *sql.DB) ([]string, error) {
 	return list, rows.Err()
 }
 
-func remember(db *sql.DB, s string) error {
-	return changeNote(db, "", s)
-}
+var errMemoryLimit = errors.New("Check for duplicates, changed memories or the 3,600 character limit.")
 
 // A single conditional statement preserves the original on conflict or overflow.
 func changeNote(db interface {
@@ -51,7 +49,7 @@ func changeNote(db interface {
 		return err
 	}
 	if count, _ := result.RowsAffected(); count == 0 {
-		return errors.New("Check for duplicates, changed memories or the 3,600 character limit.")
+		return errMemoryLimit
 	}
 	return nil
 }
@@ -151,13 +149,14 @@ func saveNode(db *sql.DB, old, note, category string, links []int) error {
 		return err
 	}
 	defer tx.Rollback()
-	if err := changeNote(tx, old, note); err != nil {
+	result, err := writeFacts(tx, old, note, category)
+	if err != nil {
 		return err
 	}
-	var id int
-	if err := tx.QueryRow("UPDATE nodes SET category=? WHERE note=? RETURNING id", category, strings.TrimSpace(note)).Scan(&id); err != nil {
-		return err
+	if len(result.Added) == 0 {
+		return errors.New("Already in memory.")
 	}
+	id := result.Added[0].ID
 	if _, err := tx.Exec("DELETE FROM edges WHERE ? IN (a,b)", id); err != nil {
 		return err
 	}
