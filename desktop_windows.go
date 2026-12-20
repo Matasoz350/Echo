@@ -157,6 +157,8 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 
 func windowsDesktop(workspace string) *desktopTools {
 	d := &desktopTools{gameStatus: steamStatus, pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
+	d.interact = interactWindows
+	d.approveUI = func(ctx context.Context, steps []desktopStep) error { return reviewControls(ctx, d, steps) }
 	d.execute = func(ctx context.Context, s desktopStep) error {
 		if err := ctx.Err(); err != nil {
 			return err

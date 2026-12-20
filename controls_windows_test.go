@@ -1,14 +1,85 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
+	"time"
 )
 
 // Parse without running any desktop actions on the build machine.
 func TestControlScriptSyntax(t *testing.T) {
-	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; [void][scriptblock]::Create([IO.File]::ReadAllText((Resolve-Path './controls.ps1').Path))")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v %s", err, out)
+	for _, file := range []string{"controls.ps1", "interact.ps1"} {
+		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; [void][scriptblock]::Create([IO.File]::ReadAllText((Resolve-Path './"+file+"').Path))")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+}
+
+// Exercise the actual embedded worker against a disposable test window.
+// The button writes what the independent app saw, instead of trusting receipts.
+func TestWindowInteraction(t *testing.T) {
+	dir := t.TempDir()
+	name := fmt.Sprintf("EchoControlTest%d", os.Getpid())
+	path := filepath.Join(dir, name+".exe")
+	code := `
+$ErrorActionPreference='Stop'
+Add-Type -OutputAssembly $env:ECHO_TEST_EXE -OutputType WindowsApplication -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'
+using System;
+using System.IO;
+using System.Windows.Forms;
+public static class EchoControlTest {
+ [STAThread] public static void Main(){
+  var f = new Form { Text="Echo test window", Width=380, Height=220 };
+  var field = new TextBox { AccessibleName="Search", Left=15, Top=15, Width=220 };
+  var button = new Button { Text="Check", AccessibleName="Check", Left=15, Top=60 };
+  f.Controls.Add(field); f.Controls.Add(button);
+  button.Click += delegate {File.WriteAllText("result.txt",field.Text);};
+  f.Shown += delegate {File.WriteAllText("ready.txt","ready");};
+  Application.Run(f);
+ }
+}
+'@
+`
+	build := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", code)
+	build.Env = append(os.Environ(), "ECHO_TEST_EXE="+path)
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("fixture build: %v %s", err, out)
+	}
+	fixture := exec.Command(path)
+	fixture.Dir = dir
+	if err := fixture.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { fixture.Process.Kill(); fixture.Wait() }()
+	waitFile := func(file string) string {
+		for i := 0; i < 60; i++ {
+			if v, err := os.ReadFile(filepath.Join(dir, file)); err == nil && len(v) > 0 {
+				return string(v)
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return ""
+	}
+	if waitFile("ready.txt") != "ready" {
+		t.Fatal("fixture did not start")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	const text = "Žalia + {test} & 12"
+	_, ok, err := interactWindows(ctx, interaction{App: name, Action: "type", Target: "Search", Text: text})
+	if err != nil || !ok {
+		t.Fatal("type", ok, err)
+	}
+	_, verified, err := interactWindows(ctx, interaction{App: name, Action: "click", Target: "Check"})
+	if err != nil || verified {
+		t.Fatal("press", verified, err)
+	}
+	if got := waitFile("result.txt"); got != text {
+		t.Errorf("app received %q", got)
 	}
 }

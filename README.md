@@ -11,7 +11,7 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Web and Agent Mode in 0.13.0
+## Web and Agent Mode in 0.14.0
 
 Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
 
@@ -24,6 +24,14 @@ Echo sends up to five public search snippets to your local model. It shows the r
 ### Agent Mode
 
 No password, shell token or administrator access is needed. When switched on, Echo can perform up to eight supported actions per request. Shutdown and additional Start menu shortcuts require confirmation.
+
+### App controls
+
+Try “In Steam, click Library then type Rob Run into Search” or “In Discord, search for project”. For other visible apps, use the process name without .exe and the control label. Echo previews the sequence for approval. Review each button, since pressing it can change data. Press Esc or Stop to cancel remaining actions.
+
+Echo uses Windows UI Automation to locate named controls, refreshes the match for each step, and stops on ambiguous or inaccessible targets. The text is set through a writable value and checked by reading it back. Search fields may be replaced. Other populated fields and password controls are skipped. The field value is the only result verified by typing. Echo does not submit a search by pressing Enter, send arbitrary keystrokes, capture screenshots or report button invocation alone as success. Some apps only expose controls when accessibility is enabled. Window contents are not sent to Ollama by this feature.
+
+### Planning
 
 Echo handles direct commands first. For unfamiliar action requests, the local Ollama model can propose a sequence using the current request alone. Echo checks names against the request, validates actions, and can request one revision before running the plan. Unsupported actions can still fail, and websites and apps may require manual sign-in.
 
@@ -44,7 +52,7 @@ Echo handles direct commands first. For unfamiliar action requests, the local Ol
 - “Set up a math study session” asks the local model to choose up to three approved offline apps or folders. Name the apps directly if your model cannot choose.
 - “Write a packing checklist in Notepad” creates a new text file in %LOCALAPPDATA%\Echo\Workspace after a complete answer and asks Windows to open it. This explicit action skips the manual file preview. Files are never overwritten.
 
-Stop or disable Agent Mode to cancel the remaining actions. Press Esc during a desktop sequence even if a different app has focus. This does not undo actions already completed. The log shows requests accepted by Windows. A failed step stops the sequence. Echo uses a fixed PowerShell script for Steam picker accessibility controls and Apple Music playback. It cannot execute custom commands, send arbitrary keystrokes or generally inspect the final state of another app. For games it briefly checks whether Steam reports the title running or updating.
+Stop or disable Agent Mode to cancel the remaining actions. Press Esc during a desktop sequence even if a different app has focus. This does not undo actions already completed. The log shows requests accepted by Windows. A failed step stops the sequence. Echo uses a fixed PowerShell script for named app controls, Steam picker accessibility controls and Apple Music playback. It cannot execute custom commands, send arbitrary keystrokes or generally inspect the final state of another app. For games it briefly checks whether Steam reports the title running or updating.
 
 ### Automatic memory
 

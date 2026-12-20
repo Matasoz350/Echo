@@ -122,6 +122,14 @@ func (s *storage) assist(ctx context.Context, t task, send func(event)) (bool, e
 		if s.desktop == nil || !s.desktop.enabled.Load() {
 			return false, errors.New("Agent Mode is off.")
 		}
+		if !wantsDraft(t) {
+			if ui, matched, err := interactionPlan(prompt); matched {
+				if err != nil {
+					return true, err
+				}
+				return true, s.desktop.perform(ctx, ui, send)
+			}
+		}
 		steps, plan := sequence(prompt)
 		if wantsDraft(t) {
 			steps = nil

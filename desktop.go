@@ -15,11 +15,14 @@ import (
 // These are the only objects understood by the Windows adapter. Never
 // interpret model output as a process name, URL, file path or keystrokes.
 type desktopStep struct {
+	UI                   interaction
 	ID, Label, URL       string
 	Draft, Name, Profile string
 	Desktop              bool
 }
 type desktopTools struct {
+	approveUI  func(context.Context, []desktopStep) error
+	interact   func(context.Context, interaction) (string, bool, error)
 	enabled    atomic.Bool
 	execute    func(context.Context, desktopStep) error
 	gameStatus func(context.Context, desktopStep) string
@@ -195,6 +198,15 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 			}
 		}()
 	}
+	if hasStep(steps, "interact") {
+		if d.interact == nil || d.approveUI == nil {
+			return errors.New("App controls are unavailable.")
+		}
+		send(event{Kind: "phase", Text: "Agent · Review app controls"})
+		if err := d.approveUI(ctx, steps); err != nil {
+			return err
+		}
+	}
 	for i, s := range steps {
 		status := s.Label
 		if s.ID == "account" {
@@ -209,6 +221,17 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 		if !d.enabled.Load() || ctx.Err() != nil {
 			return errors.New("Agent stopped.")
 		}
+		if s.ID == "interact" {
+			result, verified, err := d.interact(ctx, s.UI)
+			if ctx.Err() != nil {
+				return errors.New("Agent stopped.")
+			}
+			if err != nil {
+				return fmt.Errorf("%s · %w", s.Label, err)
+			}
+			send(event{Kind: "action", Text: s.Label + " · " + result, Verified: verified})
+			continue
+		}
 		if err := d.execute(ctx, s); err != nil {
 			if ctx.Err() != nil {
 				return errors.New("Agent stopped.")
@@ -216,14 +239,20 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 			return errors.New("Could not complete " + s.Label + ". " + err.Error())
 		}
 		label := s.Label
+		verified := s.ID == "account"
+		if verified {
+			label += " · active profile verified"
+		}
 		if s.ID == "game" && d.gameStatus != nil {
 			send(event{Kind: "phase", Text: "Agent · Checking Steam launch · Esc to stop"})
-			label += " · " + d.gameStatus(ctx, s)
+			status := d.gameStatus(ctx, s)
+			verified = status == "Steam reports running"
+			label += " · " + status
 			if ctx.Err() != nil {
 				return errors.New("Agent stopped.")
 			}
 		}
-		send(event{Kind: "action", Text: label})
+		send(event{Kind: "action", Text: label, Verified: verified})
 	}
 	return nil
 }

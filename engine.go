@@ -29,6 +29,7 @@ type conversation struct {
 	Messages []message
 }
 type event struct {
+	Verified    bool
 	Job, ChatID string
 	Percent     *float64 `json:",omitempty"`
 	Kind, Text  string
