@@ -74,11 +74,15 @@ public static class EchoControlTest {
  Add-Type -AssemblyName UIAutomationClient
  Add-Type -AssemblyName UIAutomationTypes
  $win=[System.Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $env:ECHO_FIXTURE_PID).MainWindowHandle)
- $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$i=$_.Current; Write-Output ("Fixture item "+$i.Name+" / "+$i.AutomationId+" / "+$i.ControlType.Id+" hidden "+$i.IsOffscreen+" enabled "+$i.IsEnabled+" password "+$i.IsPassword)}
+ $win.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object {$i=$_.Current; Write-Output ("Fixture item "+$i.ClassName+" / "+$i.Name+" / "+$i.AutomationId+" / "+$i.ControlType.Id+" hidden "+$i.IsOffscreen+" enabled "+$i.IsEnabled+" password "+$i.IsPassword)}
  `)
 		cmd.Env = append(os.Environ(), fmt.Sprintf("ECHO_FIXTURE_PID=%d", fixture.Process.Pid))
 		data, _ := cmd.CombinedOutput()
 		t.Log(string(data))
+		probe := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", interactScript)
+		probe.Env = append(os.Environ(), "ECHO_UI_APP="+name, "ECHO_UI_TARGET=Check", "ECHO_UI_ACTION=type", "ECHO_UI_VALUE=probe")
+		log, err := probe.CombinedOutput()
+		t.Logf("Fixture probe %v %s", err, log)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
