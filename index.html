@@ -50,6 +50,12 @@
           <path d="M6 16.5h1m3 0h1" /></svg
         >Storage
       </button>
+      <button id="settings">
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="13" rx="2" />
+          <path d="M8 21h8m-4-4v4M7 9h10M7 12h6" /></svg
+        >Memory &amp; PC
+      </button>
       <small>History</small>
       <nav></nav>
       <footer>
@@ -98,6 +104,15 @@
           <button class="accent" id="browse">Browse models</button>
         </div>
         <div id="compose" hidden>
+          <div class="contextRow">
+            <button id="attach">＋ Attach text</button
+            ><input
+              id="attachment"
+              hidden
+              type="file"
+              accept=".txt,.md,.json,.csv,.log"
+            /><button id="pcChip" hidden>PC specs on</button>
+          </div>
           <div class="box">
             <textarea
               rows="2"
@@ -232,6 +247,55 @@
       <div>
         <button id="dismiss">Cancel</button
         ><button class="accent" id="approve">Download</button>
+      </div>
+    </dialog>
+    <dialog id="personal" aria-labelledby="personalTitle">
+      <h2 id="personalTitle">Memory &amp; PC</h2>
+      <p>
+        Saved notes go to every local model in every chat. Type “Remember that
+        …” in chat to add one. Forgetting a note leaves old messages intact.
+      </p>
+      <div>
+        <input
+          id="note"
+          aria-label="New memory"
+          placeholder="I prefer short answers"
+          maxlength="240"
+        /><button class="accent" id="remember">Save note</button>
+      </div>
+      <section id="notes"></section>
+      <hr />
+      <label
+        ><input id="sharePC" type="checkbox" /> Share PC specs until Echo
+        closes</label
+      >
+      <p>
+        Includes CPU, RAM, graphics and drive space. Attach a text file in chat
+        to share its contents for one reply. Replies can quote your data and
+        stay in history.
+      </p>
+      <button id="folder">Open workspace ↗</button>
+      <div>
+        <span role="status" id="noteStatus"></span
+        ><button id="closePersonal">Done</button>
+      </div>
+    </dialog>
+    <dialog id="review" aria-labelledby="reviewTitle">
+      <h2 id="reviewTitle">Save to workspace</h2>
+      <p>
+        Create a new text or Markdown file in %LOCALAPPDATA%\Echo\Workspace.
+        Existing files stay unchanged.
+      </p>
+      <input id="filename" aria-label="File name" maxlength="83" />
+      <textarea
+        id="documentBody"
+        aria-label="Review file contents"
+        rows="10"
+      ></textarea>
+      <p id="fileStatus" role="status"></p>
+      <div>
+        <button id="discard">Close</button
+        ><button id="write" class="accent">Create file</button>
       </div>
     </dialog>
     <script type="application/json" id="catalog">

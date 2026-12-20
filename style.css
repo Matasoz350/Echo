@@ -948,3 +948,77 @@ dialog {
     animation: none;
   }
 }
+
+#personal,
+#review {
+  width: min(540px, 92%);
+}
+#personal hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 22px 0;
+}
+#personal p,
+#review p,
+#noteStatus {
+  font-size: 13px;
+  color: #b5b5b5;
+}
+#note,
+#filename,
+#documentBody {
+  background: #151515;
+  border: 1px solid #393939;
+  border-radius: 8px;
+  padding: 10px;
+}
+#filename,
+#documentBody {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+}
+#documentBody:focus {
+  border-color: #aaa;
+}
+#notes div {
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line);
+}
+#notes span {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+.contextRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.contextRow button,
+.saveReply,
+#folder {
+  font-size: 12px;
+  color: #bbb;
+  background: #101010;
+  border: 1px solid #292929;
+}
+.contextRow button:hover,
+.saveReply:hover,
+#folder:hover {
+  background: #222;
+  color: white;
+}
+#attach {
+  display: block;
+  max-width: 65%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#pcChip {
+  color: #bceac7;
+}
+.saveReply {
+  margin-top: 14px;
+}

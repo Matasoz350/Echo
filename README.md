@@ -51,3 +51,10 @@ Use **Move** for a standard catalog tag. Echo copies layers locally, checks thei
 Keep Echo open while using the library, storage page, history or another conversation. One reply can stream alongside one download. The background chat strip returns to the original conversation. Stop reply and Cancel download are independent. Model moves and deletions require idle tasks. The download meter follows the current layer reported by Ollama, so a new layer can start at zero. Preparation and verification have no percentage.
 
 Echo requests direct replies on Gemma 4 and Qwen 3 and asks Ollama to retain a loaded model for five minutes. Gemma 4 starts with a 2,048-token context for short chats (up to 1,500 bytes of message text), then uses Ollama's default as the conversation grows. The two-minute first-response timeout ends when visible text starts. Very large models can still take time to load or use CPU memory.
+
+## Memory and PC access in 0.8.0
+
+- Type “Remember that I prefer short answers” or open Memory & PC. Confirm with Save note. Echo stores up to 12 notes of 240 characters each in the unencrypted local chat database and includes them with requests to every local chat model. Never save passwords or keys. Forget removes the note from future requests. It leaves existing messages and running requests intact.
+- Share PC specs includes the latest hardware scan in chat requests until you turn it off or exit Echo. Sharing starts off. Use the model library to refresh the scan.
+- Attach text sends one selected UTF-8 file (.txt, .md, .csv, .json or .log, up to 8 KiB) with the next request in that chat. Click the attachment to remove it before sending. Echo does not add the attachment or hardware snapshot directly to chat history. Replies can quote them, and history includes replies. Long inputs may exceed the model's context.
+- Click Save as file under a reply, review or edit the contents, then click Create file. Echo creates a new .txt or .md file in %LOCALAPPDATA%\Echo\Workspace. Use Open workspace to find it. Echo cannot overwrite files, browse your computer independently or run model-generated commands.

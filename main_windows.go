@@ -29,7 +29,7 @@ var style string
 
 //go:embed logos.svg
 var logos string
-var version = "0.7.0"
+var version = "0.8.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -94,6 +94,22 @@ func main() {
 			b, _ := json.Marshal(inspectMachine())
 			w.Dispatch(func() { w.Eval("window.setHardware(" + string(b) + ")") })
 		}()
+	})
+	bind("listNotes", func() ([]string, error) { return notes(db) })
+	bind("saveNote", func(s string) error { return remember(db, s) })
+	bind("forgetNote", func(s string) error { _, err := db.Exec("DELETE FROM memories WHERE note=?", s); return err })
+	folder := filepath.Join(root, "Workspace")
+	bind("createDocument", func(name, body string) error { return createDocument(folder, name, body) })
+	bind("openWorkspace", func() error {
+		if err := os.MkdirAll(folder, 0700); err != nil {
+			return err
+		}
+		cmd := exec.Command(filepath.Join(os.Getenv("WINDIR"), "explorer.exe"), folder)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		go cmd.Wait()
+		return nil
 	})
 	bind("loadChats", func() ([]conversation, error) { return history(db) })
 	bind("saveChat", func(c conversation) error { return save(db, c) })
