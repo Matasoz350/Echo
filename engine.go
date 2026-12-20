@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -29,7 +31,16 @@ type event struct {
 	Models     []string
 }
 
-var catalog = []string{"qwen3:8b", "gemma3:4b", "qwen2.5-coder:7b"}
+//go:embed catalog.json
+var catalog string
+
+// Only official Ollama library names. No custom hosts, paths or cloud tags.
+var localTag = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)*:[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)*$`)
+
+func validDownload(tag string) bool {
+	return len(tag) <= 160 && localTag.MatchString(tag) && !strings.Contains(tag, "cloud")
+}
+
 var local = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 5 * time.Minute}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func database(path string) (*sql.DB, error) {
@@ -171,8 +182,8 @@ func run(ctx context.Context, kind string, c conversation, send func(event)) err
 	data := map[string]any{"model": c.Model, "stream": true}
 	switch kind {
 	case "pull":
-		if !contains(catalog, c.Model) {
-			return errors.New("Unknown catalog model.")
+		if !validDownload(c.Model) {
+			return errors.New("Use a local Ollama tag such as qwen3:8b.")
 		}
 	case "chat":
 		names, e := installed(ctx)

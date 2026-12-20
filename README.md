@@ -15,3 +15,9 @@ This preview supports text conversations. It does not execute commands, control 
 
 Use Go 1.26 on Windows x64. Run go test ./... and go build -trimpath -ldflags="-s -w -H=windowsgui" -o Echo.exe .
 GitHub Actions tests and packages each main push. Bump version in main_windows.go before pushing a matching vX.Y.Z tag to create a GitHub Release. Release visibility follows repository visibility.
+
+## Model library in 0.2.0
+
+Browse 46 families and 708 local variants, including alternative quantizations of the same model. Search by model or provider, filter by task and file size, then use the version menu to choose a download. The catalog is a snapshot of the [Ollama library](https://ollama.com/library). Download sizes, availability and runtime requirements can change. Some variants need more RAM or GPU memory than a typical laptop provides.
+
+For a missing version, clear filters and search for an exact local tag in the form model:version. Custom downloads use the default Ollama library. ChatGPT and Gemini accounts are not connected. Echo supports text input only, even when a model supports other formats.

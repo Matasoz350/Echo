@@ -1,85 +1,179 @@
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8" />
-  <meta
-    http-equiv="Content-Security-Policy"
-    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-  />
-  <title>Echo</title
-  ><style>
-    /*STYLE*/
-  </style>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Echo __VERSION__</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
   <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="glass" x2="1" y2="1">
+          <stop stop-color="#55dfff" />
+          <stop offset=".46" stop-color="#307aff" />
+          <stop offset=".75" stop-color="#9456ff" />
+          <stop offset="1" stop-color="#ff97de" />
+        </linearGradient>
+        <symbol id="mark" viewBox="0 0 64 64">
+          <rect
+            x="1"
+            y="1"
+            width="62"
+            height="62"
+            rx="18"
+            fill="url(#glass)"
+            stroke="#fff5"
+          />
+          <path
+            d="M13 29v6M20 22v20M28 14v36M36 21v22M44 17v30M51 28v8"
+            stroke="white"
+            fill="none"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="grid" viewBox="0 0 24 24">
+          <rect x="3" y="3" width="7" height="7" rx="2" />
+          <rect x="14" y="3" width="7" height="7" rx="2" />
+          <rect x="3" y="14" width="7" height="7" rx="2" />
+          <rect x="14" y="14" width="7" height="7" rx="2" />
+        </symbol>
+      </defs>
+    </svg>
     <aside>
       <strong
-        ><svg
-          width="32"
-          height="32"
-          viewBox="0 0 32 32"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="3.6"
-          stroke-linecap="round"
-        >
-          <path d="M3 14v4m6-10v16M16 4v24M23 8v16m6-10v4" /></svg
-        >Echo</strong
+        ><svg><use href="#mark" /></svg>Echo</strong
       >
-      <button id="new" class="accent">＋　New chat</button>
-      <button id="library">▦　Model library</button>
-      <small>RECENT CHATS</small>
+      <button id="new">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7M10 14l1-4 9-9 3 3-9 9z"
+          /></svg
+        >New chat
+      </button>
+      <button id="library">
+        <svg><use href="#grid" /></svg>Model library
+      </button>
+      <small>Recent</small>
       <nav></nav>
       <footer>
-        <span id="state">Checking Ollama…</span
+        <span id="state"></span
         ><button
           id="refresh"
           title="Refresh models"
           aria-label="Refresh models"
         >
-          ↻
+          <svg viewBox="0 0 24 24">
+            <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
+          </svg>
         </button>
       </footer>
-      <div class="fine">Echo　v__VERSION__</div>
     </aside>
     <main>
       <header>
-        <b id="heading">Chat</b
-        ><select aria-label="Current model"></select
-        ><button id="delete" hidden>Delete chat</button>
+        <button id="toggle" aria-label="Toggle sidebar" title="Toggle sidebar">
+          <svg viewBox="0 0 24 24">
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="M9 4v16" />
+          </svg>
+        </button>
+        <button id="back">‹　Chat</button
+        ><select id="active" aria-label="Chat model"></select>
+        <div class="space"></div>
+        <button id="delete" title="Delete chat" aria-label="Delete chat">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+          </svg>
+        </button>
+        <button
+          id="theme"
+          title="Switch appearance"
+          aria-label="Switch appearance"
+        >
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z" />
+          </svg>
+        </button>
       </header>
       <div id="notice" hidden role="alert"></div>
-      <section id="models" hidden>
-        <h1>Model library</h1>
-        <p>Download once, then chat offline. Sizes are approximate.</p>
-        <div id="cards"></div>
-        <p id="progress" role="status"></p>
-        <button id="cancel" hidden>Stop download</button>
-      </section>
       <section id="chat">
-        <div id="feed"></div>
+        <div id="feed" hidden></div>
         <div id="welcome">
-          <div class="wave" aria-hidden="true"></div>
-          <h1>What’s on your mind?</h1>
-          <p>Choose a model to start a conversation.</p>
-          <button class="accent" id="browse">Browse models　→</button>
+          <svg class="hero" viewBox="0 0 180 106" aria-hidden="true">
+            <g
+              fill="none"
+              stroke="url(#glass)"
+              stroke-width="2.4"
+              stroke-linecap="round"
+            ></g>
+          </svg>
+          <h1>How can I help?</h1>
+          <p></p>
+          <button class="accent" id="browse">Explore models</button>
         </div>
-        <div id="compose">
+        <div id="compose" hidden>
           <div class="box">
             <textarea
               rows="2"
               maxlength="16000"
               aria-label="Message"
-              placeholder="Message Echo…"
+              placeholder="Ask Echo anything…"
             ></textarea
             ><button class="accent" id="send" aria-label="Send message">
               ↑
             </button>
           </div>
-          <div class="fine">
-            Shift + Enter for a new line　·　Chats saved on this device
-          </div>
+          <div class="fine">Chats stay on this PC</div>
         </div>
       </section>
+      <section id="models" hidden>
+        <div class="wrap">
+          <h1>Model library</h1>
+          <p id="count"></p>
+          <div class="tools">
+            <input
+              type="search"
+              id="search"
+              placeholder="Search models or enter an Ollama tag"
+              aria-label="Search models"
+            /><select id="size" aria-label="Download size">
+              <option value="99999">All sizes</option>
+              <option value="2">Up to 2 GB</option>
+              <option value="5">Up to 5 GB</option>
+              <option value="10">Up to 10 GB</option>
+              <option value="20">Up to 20 GB</option>
+            </select>
+          </div>
+          <div id="filters"></div>
+          <div id="cards"></div>
+          <p class="fine">
+            Approximate download sizes from Ollama. Memory requirements vary.
+          </p>
+        </div>
+      </section>
+      <div id="transfer" hidden>
+        <div><b></b><span id="progress" role="status"></span></div>
+        <button id="cancel">Cancel</button>
+      </div>
     </main>
+    <dialog>
+      <h2></h2>
+      <p></p>
+      <div>
+        <button id="dismiss">Cancel</button
+        ><button class="accent" id="approve">Download</button>
+      </div>
+    </dialog>
+    <script type="application/json" id="catalog">
+      /*CATALOG*/
+    </script>
     <script>
       /*SCRIPT*/
     </script>

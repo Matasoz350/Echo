@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -78,6 +79,31 @@ func TestLocalChat(t *testing.T) {
 			}
 		} else if e == nil {
 			t.Fatal(name)
+		}
+	}
+}
+
+func TestCatalog(t *testing.T) {
+	var data map[string]map[string]string
+	if e := json.Unmarshal([]byte(catalog), &data); e != nil {
+		t.Fatal(e)
+	}
+	if len(data) < 40 {
+		t.Fatal("missing families")
+	}
+	for name, tags := range data {
+		if len(tags) == 0 {
+			t.Fatal(name)
+		}
+		for tag, size := range tags {
+			if !validDownload(name+":"+tag) || size == "" {
+				t.Fatal(name, tag, size)
+			}
+		}
+	}
+	for _, tag := range []string{"remote:cloud", "a:b-cloud", "a:../x", "host:123/path", "foo/bar:tag", "a:b@host", "a:b\n", "a:..", "x:"} {
+		if validDownload(tag) {
+			t.Fatal(tag)
 		}
 	}
 }

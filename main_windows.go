@@ -22,7 +22,7 @@ var script string
 
 //go:embed style.css
 var style string
-var version = "0.1.0"
+var version = "0.2.0"
 
 func main() {
 	runtime.LockOSThread()
@@ -48,6 +48,17 @@ func main() {
 			panic(e)
 		}
 	}
+	bind("darkMode", func() bool { _, err := os.Stat(filepath.Join(root, "dark-mode")); return err == nil })
+	bind("setDarkMode", func(dark bool) error {
+		path := filepath.Join(root, "dark-mode")
+		if dark {
+			return os.WriteFile(path, []byte("1"), 0600)
+		}
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	})
 	bind("loadChats", func() ([]conversation, error) { return history(db) })
 	bind("saveChat", func(c conversation) error { return save(db, c) })
 	bind("removeChat", func(id string) error { _, e := db.Exec("DELETE FROM chats WHERE id=?", id); return e })
@@ -92,6 +103,6 @@ func main() {
 		}()
 		return true
 	})
-	w.SetHtml(strings.NewReplacer("/*STYLE*/", style, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
+	w.SetHtml(strings.NewReplacer("/*STYLE*/", style, "/*CATALOG*/", catalog, "/*SCRIPT*/", script, "__VERSION__", version).Replace(page))
 	w.Run()
 }

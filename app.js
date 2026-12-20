@@ -1,10 +1,255 @@
 "use strict";
 const $ = (q) => document.querySelector(q);
-const catalog = [
-  ["qwen3:8b", "Qwen 3", "General chat and problem solving", "5.2 GB"],
-  ["gemma3:4b", "Gemma 3", "Quick answers and writing", "3.4 GB"],
-  ["qwen2.5-coder:7b", "Qwen 2.5 Coder", "Programming and debugging", "4.7 GB"],
+const catalog = JSON.parse($("#catalog").textContent);
+const names = {
+  deepseek: "DeepSeek",
+  qwen: "Qwen",
+  gemma: "Gemma",
+  llama: "Llama",
+  gpt: "GPT",
+  mistral: "Mistral",
+  phi: "Phi",
+  codellama: "Code Llama",
+  codegemma: "CodeGemma",
+  smollm: "SmolLM",
+  tinyllama: "TinyLlama",
+  olmo: "OLMo",
+  qwq: "QwQ",
+  glm: "GLM",
+};
+const providers = [
+  [/^deepseek/, "DeepSeek", "#1674fa"],
+  [/^gpt/, "OpenAI", "#21232c"],
+  [/^qwen|qwq/, "Alibaba", "#7443ee"],
+  [/gemma/, "Google", "#168fc6"],
+  [/llama/, "Meta", "#157af0"],
+  [/mistral|ministral|magistral|mixtral|devstral/, "Mistral AI", "#ea6600"],
+  [/^phi/, "Microsoft", "#03867d"],
+  [/granite/, "IBM", "#324eb6"],
+  [/^olmo/, "Ai2", "#087764"],
+  [/^glm/, "Z.ai", "#293045"],
+  [/^falcon/, "TII", "#3258bf"],
+  [/^smollm/, "Hugging Face", "#b87a07"],
+  [/hermes/, "Nous Research", "#684bc4"],
 ];
+function title(key) {
+  if (key === "deepseek-r1") return "DeepSeek R1";
+  if (key === "gpt-oss") return "GPT-OSS";
+  return key
+    .split("-")
+    .map((word) =>
+      word.replace(
+        /^([a-z]+)(.*)$/,
+        (_, base, num) =>
+          (names[base] || base[0].toUpperCase() + base.slice(1)) +
+          (num ? " " + num : ""),
+      ),
+    )
+    .join(" ");
+}
+const kindOf = (k) =>
+  /coder|codellama|codegemma|granite-code|devstral/.test(k)
+    ? "Coding"
+    : /deepseek-r1|gpt-oss|reasoning|qwq|thinker|magistral/.test(k)
+      ? "Reasoning"
+      : "General";
+let filter = "All",
+  chosen = {},
+  pending = "";
+const compact = (s) => s.toLowerCase().replace(/[-_. :]/g, "");
+const GB = (s) => parseFloat(s) / (s.endsWith("MB") ? 1000 : 1);
+function download(id, size) {
+  const dialog = $("dialog");
+  $("dialog h2").textContent = "Download " + id + "?";
+  $("dialog p").textContent =
+    (size
+      ? "About " + size.replace(/([GM]B)/, " $1") + " of disk space. "
+      : "This tag is outside the catalog. Its download size and availability are unknown. ") +
+    (size && GB(size) > 10
+      ? "Large models may need more memory than your PC has. "
+      : "") +
+    "Ollama will save this model on your PC.";
+  $("#dismiss").onclick = () => dialog.close();
+  $("#approve").onclick = () => {
+    dialog.close();
+    pending = id;
+    start("pull", { Model: id });
+  };
+  dialog.showModal();
+}
+function renderLibrary() {
+  const cards = $("#cards");
+  cards.replaceChildren();
+  const raw = $("#search").value.trim().toLowerCase(),
+    q = compact(raw);
+  const limit = Number($("#size").value);
+  let total = 0,
+    families = 0;
+  const grouped = { ...catalog };
+  for (const id of models) {
+    const split = id.lastIndexOf(":");
+    const family = split < 0 ? id : id.slice(0, split),
+      tag = split < 0 ? "" : id.slice(split + 1);
+    if (!Object.hasOwn(grouped, family)) grouped[family] = {};
+    if (!Object.hasOwn(grouped[family], tag))
+      grouped[family] = { ...grouped[family], [tag]: "" };
+  }
+  for (const [key, tags] of Object.entries(grouped)) {
+    const category = kindOf(key);
+    if (filter !== "All" && filter !== "Installed" && category !== filter)
+      continue;
+    const [, provider, color] = providers.find(([re]) => re.test(key)) || [
+      null,
+      "Ollama",
+      "#657389",
+    ];
+    const label = title(key);
+    const entries = Object.entries(tags)
+      .map(([tag, size]) => ({ id: key + (tag ? ":" + tag : ""), tag, size }))
+      .filter(
+        ({ id, size }) =>
+          (filter !== "Installed" || models.includes(id)) &&
+          (limit === 99999 || (size && GB(size) <= limit)) &&
+          [id, label, provider, category].some((x) => compact(x).includes(q)),
+      );
+    if (!entries.length) continue;
+    total += entries.length;
+    families++;
+    const card = add(cards, "div", "", "card"),
+      top = add(card, "div", "", "row");
+    const tile = add(top, "div", label[0], "tile");
+    tile.style.background =
+      "linear-gradient(145deg, " +
+      color +
+      ",color-mix(in srgb," +
+      color +
+      ",white 33%))";
+    const info = add(top, "div");
+    add(info, "b", label);
+    add(
+      info,
+      "div",
+      provider +
+        " · " +
+        category +
+        " · " +
+        entries.length +
+        (entries.length === 1 ? " version" : " versions"),
+      "meta",
+    );
+    const row = add(card, "div", "", "row"),
+      sel = add(row, "select"),
+      btn = add(row, "button");
+    sel.ariaLabel = label + " version";
+    for (const { id, tag, size } of entries) {
+      const opt = add(
+        sel,
+        "option",
+        (tag || id) +
+          (size ? " · " + size : "") +
+          (models.includes(id) ? " ✓" : ""),
+      );
+      opt.value = id;
+    }
+    sel.value =
+      entries.find((x) => x.id === chosen[key])?.id ||
+      entries.find((x) => models.includes(x.id))?.id ||
+      entries[0].id;
+    const update = () => {
+      const id = sel.value,
+        ready = models.includes(id);
+      sel.title = id;
+      btn.textContent = ready ? "Chat" : "Download";
+      btn.disabled = !!job || !online;
+      btn.onclick = () =>
+        ready
+          ? openChat({ ...fresh(), Model: id })
+          : download(id, entries.find((x) => x.id === id).size);
+    };
+    sel.onchange = () => {
+      chosen[key] = sel.value;
+      update();
+    };
+    update();
+  }
+  $("#count").textContent =
+    total +
+    " " +
+    (total === 1 ? "version" : "versions") +
+    " in " +
+    families +
+    " " +
+    (families === 1 ? "family" : "families") +
+    " · Local models";
+  if (!total) {
+    const valid =
+      /^[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)*:[a-z0-9][a-z0-9_-]*(\.[a-z0-9_-]+)*$/.test(
+        raw,
+      ) &&
+      raw.length <= 160 &&
+      !raw.includes("cloud");
+    const custom = valid && filter === "All" && limit === 99999;
+    const msg = add(cards, "div", "", "card");
+    add(msg, "b", custom ? raw : "No matches");
+    add(
+      msg,
+      "p",
+      custom
+        ? "Check that this is a local chat model in the official Ollama library."
+        : filter !== "All" || limit !== 99999
+          ? "Try All and reset the size filter."
+          : /chatgpt|gemini/.test(q)
+            ? "Echo uses local models. Search for GPT-OSS from OpenAI or Gemma from Google."
+            : "Try a family name or an exact Ollama tag like qwen3:8b.",
+    );
+    if (custom) {
+      const b = add(msg, "button", "Download by tag");
+      b.disabled = !!job || !online;
+      b.onclick = () => download(raw, "");
+    }
+  }
+}
+for (const label of ["All", "General", "Coding", "Reasoning", "Installed"]) {
+  const b = add(
+    $("#filters"),
+    "button",
+    label,
+    label === "All" ? "current" : "",
+  );
+  b.onclick = () => {
+    filter = label;
+    $("#filters .current").classList.remove("current");
+    b.classList.add("current");
+    renderLibrary();
+  };
+}
+$("#search").oninput = $("#size").onchange = renderLibrary;
+$("#toggle").onclick = () => {
+  $("aside").hidden = !$("aside").hidden;
+  render();
+};
+darkMode().then((value) =>
+  document.documentElement.classList.toggle("dark", value),
+);
+$("#theme").onclick = () =>
+  setDarkMode(document.documentElement.classList.toggle("dark")).catch((e) =>
+    warn(String(e)),
+  );
+for (let i = 0; i < 35; i++) {
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  let d = "";
+  for (let x = 0; x <= 164; x += 2) {
+    const t = x / 164,
+      a = Math.sin(t * Math.PI) ** 1.4;
+    const y =
+      53 +
+      a * (33 * Math.sin(t * 7 + i * 0.103) + 12 * Math.cos(10 * t - i * 0.05));
+    d += (x ? "L" : "M") + (x + 8) + " " + y;
+  }
+  path.setAttribute("d", d);
+  path.setAttribute("opacity", 0.47);
+  $(".hero g").append(path);
+}
 let chats = [],
   models = [],
   job = "",
@@ -24,14 +269,6 @@ function add(parent, tag, text = "", cls = "") {
   parent.append(e);
   return e;
 }
-for (let n = 0; n < 29; n++) {
-  const a = add($(".wave"), "i");
-  a.style.height =
-    6 +
-    Math.exp(-((n - 14) ** 2) / 65) * (21 + 40 * Math.cos(n * 0.78) ** 2) +
-    "px";
-  a.style.opacity = 0.32 + 0.68 * Math.exp(-((n - 14) ** 2) / 90);
-}
 function warn(msg, setup = false) {
   const box = $("#notice");
   box.hidden = !msg;
@@ -41,37 +278,40 @@ function warn(msg, setup = false) {
 }
 function render() {
   const busy = !!job;
-  document.querySelector("#library").textContent = library
-    ? "←　Back to chat"
-    : "▦　Model library";
+  $("#library").classList.toggle("current", library);
+  $("#new").classList.toggle("current", !library && !chat.Messages.length);
+  $("#back").hidden = !library;
+  $("#back").disabled = busy;
+  $("#transfer").hidden = job !== "pull";
+  $("#transfer b").textContent = pending;
   $("#state").textContent =
     job === "scan"
       ? "Checking…"
       : online
-        ? "●  Ollama online"
-        : "○  Ollama offline";
+        ? "Ollama connected"
+        : "Ollama offline";
   $("#state").className = online ? "live" : "";
-  $("#heading").textContent = library ? "Model library" : "Chat";
+
   $("#chat").hidden = library;
   $("#models").hidden = !library;
   $("#feed").hidden = !chat.Messages.length;
   $("#welcome").hidden = !!chat.Messages.length;
+  if (models.length && !models.includes(chat.Model)) chat.Model = models[0];
   $("#welcome p").textContent = !online
     ? "Start Ollama, then refresh your models."
     : models.length
       ? "Chat locally with " + chat.Model
       : "Download a model to start chatting.";
-  $("#browse").hidden = !!models.length;
+  $("#browse").hidden = !!models.length && !$("aside").hidden;
   $("#compose").hidden = !models.length || !online;
   $("#delete").hidden = library || !chat.Messages.length;
   for (const id of ["delete", "refresh", "library", "new", "browse"])
     $("#" + id).disabled = busy;
-  const sel = $("select");
+  const sel = $("#active");
   sel.hidden = library || !models.length;
   sel.disabled = busy;
   sel.replaceChildren();
   for (const name of models) add(sel, "option", name).value = name;
-  if (models.length && !models.includes(chat.Model)) chat.Model = models[0];
   sel.value = chat.Model;
   $("#send").textContent = job === "chat" ? "■" : "↑";
   $("#send").ariaLabel = job === "chat" ? "Stop response" : "Send message";
@@ -79,6 +319,7 @@ function render() {
   $("#cancel").hidden = job !== "pull";
   const nav = $("nav");
   nav.replaceChildren();
+  if (!chats.length) add(nav, "p", "No conversations yet", "fine");
   for (const c of chats) {
     const b = add(
       nav,
@@ -90,27 +331,7 @@ function render() {
     b.disabled = busy;
     b.onclick = () => openChat(c);
   }
-  const cards = $("#cards");
-  cards.replaceChildren();
-  for (const [id, title, desc, size] of catalog) {
-    const card = add(cards, "div", "", "card"),
-      info = add(card, "div");
-    add(info, "b", title);
-    add(info, "p", id + " · " + desc);
-    const exists = models.includes(id);
-    add(card, "span", exists ? "Installed" : size);
-    const b = add(
-      card,
-      "button",
-      exists ? "Chat" : "Download",
-      exists ? "accent" : "",
-    );
-    b.disabled = busy || !online;
-    b.onclick = () =>
-      exists
-        ? openChat({ ...fresh(), Model: id })
-        : start("pull", { Model: id });
-  }
+  if (library) renderLibrary();
 }
 function bottom() {
   const feed = $("#feed");
@@ -183,6 +404,11 @@ window.receive = ({ Kind, Text, Models }) => {
   if (ended === "pull") {
     $("#progress").textContent = "";
     if (Kind === "done") {
+      chosen[pending.split(":")[0]] = pending;
+      $("#search").value = pending;
+      $("#models").scrollTop = 0;
+      $("#size").value = "99999";
+      $("#filters button").click();
       start("scan");
       return;
     }
@@ -213,14 +439,18 @@ $("textarea").onkeydown = (e) => {
   }
 };
 $("#new").onclick = () => openChat(fresh());
-$("#library").onclick = $("#browse").onclick = () => {
-  library = !library;
-  render();
-  $("#library").textContent = library ? "←　Back to chat" : "▦　Model library";
-};
+$("#back").onclick =
+  $("#library").onclick =
+  $("#browse").onclick =
+    () => {
+      library = !library;
+      render();
+      if (library) $("#search").focus();
+      else $("textarea").focus();
+    };
 $("#refresh").onclick = () => start("scan");
 $("#cancel").onclick = () => cancelJob();
-$("select").onchange = (e) => (chat.Model = e.target.value);
+$("#active").onchange = (e) => (chat.Model = e.target.value);
 $("#delete").onclick = async () => {
   if (!confirm("Delete this conversation from Echo?")) return;
   const id = chat.ID;
