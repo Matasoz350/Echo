@@ -1,2 +1,17 @@
 # Echo
-Local AI desktop assistant and autonomous workspace
+
+Windows x64 desktop client for local Ollama chat. This is a portable preview.
+
+1. Install and start [Ollama for Windows](https://ollama.com/download/windows).
+2. Extract the entire ZIP and open Echo.exe. The app needs the Microsoft Edge WebView2 Runtime. This preview is unsigned.
+3. Choose Model library, download a model and click Chat. If you already have a compatible local chat model, select it in the chat header. Click the refresh arrow after starting Ollama.
+4. Send with Enter. Shift + Enter adds a line. Click the square to stop a response.
+
+Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet access and several GB of space. Use local models only. For stricter offline operation, disable Ollama cloud features in Ollama. Echo stores chats in an unencrypted SQLite database at %LOCALAPPDATA%\Echo\echo.db. Models are managed by Ollama. Share only the clean distribution ZIP, never your data directory.
+
+This preview supports text conversations. It does not execute commands, control your desktop or automatically install updates. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
+
+## Build
+
+Use Go 1.26 on Windows x64. Run go test ./... and go build -trimpath -ldflags="-s -w -H=windowsgui" -o Echo.exe .
+GitHub Actions tests and packages each main push. Bump version in main_windows.go before pushing a matching vX.Y.Z tag to create a GitHub Release. Release visibility follows repository visibility.

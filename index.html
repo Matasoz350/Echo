@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  />
+  <title>Echo</title
+  ><style>
+    /*STYLE*/
+  </style>
+  <body>
+    <aside>
+      <strong
+        ><svg
+          width="32"
+          height="32"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.6"
+          stroke-linecap="round"
+        >
+          <path d="M3 14v4m6-10v16M16 4v24M23 8v16m6-10v4" /></svg
+        >Echo</strong
+      >
+      <button id="new" class="accent">＋　New chat</button>
+      <button id="library">▦　Model library</button>
+      <small>RECENT CHATS</small>
+      <nav></nav>
+      <footer>
+        <span id="state">Checking Ollama…</span
+        ><button
+          id="refresh"
+          title="Refresh models"
+          aria-label="Refresh models"
+        >
+          ↻
+        </button>
+      </footer>
+      <div class="fine">Echo　v__VERSION__</div>
+    </aside>
+    <main>
+      <header>
+        <b id="heading">Chat</b
+        ><select aria-label="Current model"></select
+        ><button id="delete" hidden>Delete chat</button>
+      </header>
+      <div id="notice" hidden role="alert"></div>
+      <section id="models" hidden>
+        <h1>Model library</h1>
+        <p>Download once, then chat offline. Sizes are approximate.</p>
+        <div id="cards"></div>
+        <p id="progress" role="status"></p>
+        <button id="cancel" hidden>Stop download</button>
+      </section>
+      <section id="chat">
+        <div id="feed"></div>
+        <div id="welcome">
+          <div class="wave" aria-hidden="true"></div>
+          <h1>What’s on your mind?</h1>
+          <p>Choose a model to start a conversation.</p>
+          <button class="accent" id="browse">Browse models　→</button>
+        </div>
+        <div id="compose">
+          <div class="box">
+            <textarea
+              rows="2"
+              maxlength="16000"
+              aria-label="Message"
+              placeholder="Message Echo…"
+            ></textarea
+            ><button class="accent" id="send" aria-label="Send message">
+              ↑
+            </button>
+          </div>
+          <div class="fine">
+            Shift + Enter for a new line　·　Chats saved on this device
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

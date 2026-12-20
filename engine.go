@@ -1,0 +1,209 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+type message struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+type conversation struct {
+	ID       string
+	Model    string
+	Messages []message
+}
+type event struct {
+	Kind, Text string
+	Models     []string
+}
+
+var catalog = []string{"qwen3:8b", "gemma3:4b", "qwen2.5-coder:7b"}
+var local = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 5 * time.Minute}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+func database(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec("CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, body TEXT NOT NULL, updated INTEGER)")
+	return db, err
+}
+func save(db *sql.DB, c conversation) error {
+	b, e := json.Marshal(c)
+	if e != nil {
+		return e
+	}
+	_, e = db.Exec("INSERT OR REPLACE INTO chats VALUES(?,?,?)", c.ID, string(b), time.Now().UnixNano())
+	return e
+}
+func history(db *sql.DB) ([]conversation, error) {
+	rows, e := db.Query("SELECT body FROM chats ORDER BY updated DESC")
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	list := []conversation{}
+	for rows.Next() {
+		var raw string
+		var c conversation
+		if e = rows.Scan(&raw); e != nil {
+			return nil, e
+		}
+		if e = json.Unmarshal([]byte(raw), &c); e != nil {
+			return nil, e
+		}
+		list = append(list, c)
+	}
+	return list, rows.Err()
+}
+func request(ctx context.Context, path string, payload any) (io.ReadCloser, error) {
+	method := "GET"
+	var body io.Reader
+	if payload != nil {
+		method = "POST"
+		b, e := json.Marshal(payload)
+		if e != nil {
+			return nil, e
+		}
+		body = bytes.NewReader(b)
+	}
+	req, e := http.NewRequestWithContext(ctx, method, "http://127.0.0.1:11434/api/"+path, body)
+	if e != nil {
+		return nil, e
+	}
+	req.Header.Set("Content-Type", "application/json")
+	r, e := local.Do(req)
+	if e != nil {
+		return nil, errors.New("Cannot reach Ollama. Start Ollama and try again.")
+	}
+	if r.StatusCode != 200 {
+		defer r.Body.Close()
+		var v struct{ Error string }
+		json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&v)
+		return nil, fmt.Errorf("Ollama %s %s", r.Status, v.Error)
+	}
+	return r.Body, nil
+}
+func installed(ctx context.Context) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	b, e := request(ctx, "tags", nil)
+	if e != nil {
+		return nil, e
+	}
+	defer b.Close()
+	var v struct {
+		Models []struct {
+			Name   string
+			Remote string `json:"remote_model"`
+			Host   string `json:"remote_host"`
+		}
+	}
+	if e = json.NewDecoder(b).Decode(&v); e != nil {
+		return nil, e
+	}
+	names := []string{}
+	for _, m := range v.Models {
+		if m.Remote == "" && m.Host == "" && !strings.Contains(strings.ToLower(m.Name), "cloud") {
+			names = append(names, m.Name)
+		}
+	}
+	return names, nil
+}
+func stream(r io.Reader, pull bool, send func(event)) error {
+	d := json.NewDecoder(r)
+	for {
+		var v struct {
+			Error, Status    string
+			Completed, Total int64
+			Message          message
+			Done             bool
+		}
+		if e := d.Decode(&v); e != nil {
+			if e == io.EOF {
+				return errors.New("Ollama disconnected before finishing.")
+			}
+			return e
+		}
+		if v.Error != "" {
+			return errors.New(v.Error)
+		}
+		if pull {
+			if v.Status == "success" {
+				return nil
+			}
+			s := v.Status
+			if v.Total > 0 {
+				s = fmt.Sprintf("Downloading  %.1f%%", 100*float64(v.Completed)/float64(v.Total))
+			}
+			send(event{Kind: "progress", Text: s})
+		} else {
+			if v.Message.Content != "" {
+				send(event{Kind: "token", Text: v.Message.Content})
+			}
+			if v.Done {
+				return nil
+			}
+		}
+	}
+}
+func run(ctx context.Context, kind string, c conversation, send func(event)) error {
+	if kind == "scan" {
+		names, e := installed(ctx)
+		if e == nil {
+			send(event{Kind: "models", Models: names})
+		}
+		return e
+	}
+	data := map[string]any{"model": c.Model, "stream": true}
+	switch kind {
+	case "pull":
+		if !contains(catalog, c.Model) {
+			return errors.New("Unknown catalog model.")
+		}
+	case "chat":
+		names, e := installed(ctx)
+		if e != nil {
+			return e
+		}
+		if !contains(names, c.Model) {
+			return errors.New("Choose an installed local model.")
+		}
+		if len(c.Messages) == 0 {
+			return errors.New("Enter a message.")
+		}
+		data["messages"] = c.Messages
+		if strings.HasPrefix(c.Model, "qwen3:") {
+			data["think"] = false
+		}
+	default:
+		return errors.New("Unknown operation.")
+	}
+	body, e := request(ctx, kind, data)
+	if e != nil {
+		return e
+	}
+	defer body.Close()
+	return stream(body, kind == "pull", send)
+}
+func contains(items []string, item string) bool {
+	for _, s := range items {
+		if s == item {
+			return true
+		}
+	}
+	return false
+}
