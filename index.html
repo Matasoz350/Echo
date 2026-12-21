@@ -558,6 +558,44 @@
       <p class="coreNote">
         Voice runs on this PC. Transcripts are saved like typed chats.
       </p>
+      <section id="micPanel">
+        <div>
+          <label for="microphone">Microphone</label
+          ><button id="refreshInputs" title="Refresh microphone list">
+            Refresh
+          </button>
+        </div>
+        <select id="microphone">
+          <option value="">Windows default</option>
+        </select>
+        <div>
+          <label for="gain">Input boost</label
+          ><input
+            id="gain"
+            type="range"
+            min="50"
+            max="400"
+            value="100"
+            step="25"
+          /><output id="gainLabel" for="gain">100%</output>
+        </div>
+        <div>
+          <meter
+            id="inputMeter"
+            aria-label="Microphone peak"
+            min="0"
+            max="100"
+            low="6"
+            high="94"
+            optimum="50"
+            value="0"
+          ></meter
+          ><button id="testInput">Test mic</button>
+        </div>
+        <p class="coreNote" id="inputNote" role="status">
+          Speak normally during the 20-second test. Adjust the boost if needed.
+        </p>
+      </section>
       <div>
         <label for="wake">Listen for “Hey Echo”</label
         ><input id="wake" type="checkbox" />

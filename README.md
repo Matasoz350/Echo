@@ -11,9 +11,13 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Echo Core in 0.16.0
+## Echo Core in 0.17.0
 
-- Tap the orb or microphone and wait for **Listening**. Speak one phrase, then pause. With a local model selected, a plain voice question sends automatically. With Web, Agent Mode, a shared window or an attachment, review the transcript and press Send. Clear an existing draft before dictation.
+- Pick a model in the chat header or choose **Chat** in the library. Echo remembers the last local model selected or used across new chats and restarts. Opening a previous conversation preserves its model when available. If a model is unavailable, Echo uses an installed one.
+- Under **Echo Core → Microphone**, select a specific device or follow the Windows default. Click **Refresh** after connecting a new headset. An unplugged selection must be reconnected or changed. Use **Test mic** to see a live peak meter for up to 20 seconds. Speak at your normal volume and adjust **Input boost** until the signal is clear. Start at 100%. Very high gain can amplify background noise. The boost applies only to Echo. The meter test does not send audio to the model.
+- Local chat can begin speaking before the full answer arrives. Echo asks for short spoken replies and requests that Ollama keep the local model loaded for 15 minutes after a voice chat. First replies can take longer while the model loads. Choose a smaller model if generation remains slow.
+
+- Tap the orb or microphone and wait for **Listening**. Speak one phrase, then pause. With a local model selected, a clear voice question sends automatically. Low-confidence transcripts wait for you to review or edit the words and press Send. With Web, Agent Mode, a shared window or an attachment, review the transcript and press Send. Clear an existing draft before dictation.
 - Open **Echo Core** in the top bar. Choose a Windows speech language, voice, playback speed, reply style and optional weather city. Try **Test voice**. These settings are saved in the local database. The available languages and voice quality depend on your Windows desktop speech packs. Check desktop microphone access in Windows privacy settings if needed.
 - **Listen for “Hey Echo”** is off on launch. Enable it and click Done. While the green Hey Echo indicator is visible, the microphone listens for the wake phrase, including while another app has focus. Say “Hey Echo”, pause until **Listening**, then speak. Use the green indicator or Esc to stop voice. Echo pauses wake listening during replies and speech. Leave it off in shared spaces. Speech recognition can make mistakes. Transcripts enter the same chat and memory system as typed messages. Echo does not save raw microphone audio.
 - The window icon next to Echo Core switches between your full workspace and a compact always-on-top chat. Click again to restore.

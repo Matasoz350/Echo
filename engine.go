@@ -265,6 +265,9 @@ func runTask(ctx context.Context, kind string, t task, s *storage, send func(eve
 		// Keep the loaded model available between turns, including on managed drives.
 		data["keep_alive"] = "5m"
 		data["options"] = chatOptions(c, runtime.NumCPU())
+		if t.Spoken {
+			data["keep_alive"] = "15m"
+		}
 		if s != nil && wantsDraft(t) {
 			var draft strings.Builder
 			err := chatResponse(ctx, data, func(e event) {

@@ -8,7 +8,16 @@ const core = (() => {
     state = $("#voiceState"),
     mic = $("#mic"),
     stage = $("#miniStage"),
-    fields = ["speaker", "language", "tone", "rate", "speakMode", "city"];
+    fields = [
+      "microphone",
+      "gain",
+      "speaker",
+      "language",
+      "tone",
+      "rate",
+      "speakMode",
+      "city",
+    ];
   let serial = 0,
     session = null,
     transcript = null,
@@ -27,17 +36,93 @@ const core = (() => {
     if (text && ![...el.options].some((o) => o.value === text))
       add(el, "option", text).value = text;
   }
-  readCore()
+  const loaded = readCore()
     .then((raw) => {
       const data = JSON.parse(raw || "{}");
       for (const k of fields) {
         if (typeof data[k] !== "string") continue;
         if (k === "speaker" || k === "language") option($("#" + k), data[k]);
+        if (k === "microphone" && data[k])
+          add($("#microphone"), "option", "Saved input").value = data[k];
         $("#" + k).value = data[k];
       }
     })
     .catch(() => warn("Could not read Echo Core preferences."));
+  const picker = $("#microphone"),
+    gain = $("#gain"),
+    meter = $("#inputMeter"),
+    note = $("#inputNote"),
+    test = $("#testInput");
+  let peak = 0;
+  function showGain() {
+    $("#gainLabel").value = gain.value + "%";
+  }
+  async function refreshInputs() {
+    if (session?.mode === "meter") pause();
+    const previous = picker.value;
+    showGain();
+    try {
+      const devices = await listMicrophones();
+      const current = devices.find((d) => d.Default);
+      picker.replaceChildren();
+      add(
+        picker,
+        "option",
+        "Windows default" + (current ? " · " + current.Name : ""),
+      ).value = "";
+      for (const d of devices) add(picker, "option", d.Name).value = d.ID;
+      if (previous && !devices.some((d) => d.ID === previous))
+        add(picker, "option", "Disconnected · choose another input").value =
+          previous;
+      picker.value = previous;
+      note.textContent = !devices.length
+        ? "No input found. Connect a microphone, then refresh."
+        : previous && !devices.some((d) => d.ID === previous)
+          ? "Reconnect your saved microphone or choose a new one."
+          : "Speak normally during the 20-second test. Adjust the boost if needed.";
+    } catch (e) {
+      note.textContent = String(e);
+    }
+  }
+  $("#refreshInputs").onclick = refreshInputs;
+  picker.onchange = () => {
+    const testing = session?.mode === "meter";
+    if (testing) pause();
+    note.textContent = "Tap Test mic and speak normally.";
+    if (testing) startMeter();
+  };
+  gain.oninput = showGain;
+  gain.onchange = () => {
+    if (session?.mode === "meter") {
+      pause();
+      startMeter();
+    }
+  };
+  function startMeter() {
+    peak = 0;
+    note.textContent = "Starting microphone…";
+    run("meter");
+  }
+  function stopMeter() {
+    pause();
+    note.textContent = levelAdvice(peak);
+  }
+  function levelAdvice(n) {
+    if (n === 0)
+      return "No signal. Check the mic, mute switch and Windows permissions.";
+    if (n < 7) return "Very quiet. Raise the boost or try another microphone.";
+    if (n >= 96) return "Too loud. Reduce the boost to avoid distortion.";
+    return "Good signal. Use your normal speaking voice.";
+  }
+  test.onclick = () => (session?.mode === "meter" ? stopMeter() : startMeter());
   function display(label = "") {
+    const testing = session?.mode === "meter";
+    test.textContent = testing ? "Stop test" : "Test mic";
+    test.setAttribute("aria-pressed", String(testing));
+    if (!testing) meter.value = 0;
+    state.title = session?.device
+      ? "Stop voice · " + session.device
+      : "Stop voice";
     state.textContent = label ? label + "  ×" : "";
     state.hidden = !label;
     const live = !!session && session.mode !== "voices";
@@ -53,6 +138,7 @@ const core = (() => {
   function pause() {
     clearTimeout(resumeTimer);
     if (!session) return;
+    if (session.mode === "stream" && reply) reply.muted = true;
     session = null;
     voiceCommand({ Mode: "stop", ID: String(++serial) }).catch((e) =>
       warn(String(e)),
@@ -77,12 +163,18 @@ const core = (() => {
     const id = String(++serial);
     session = { mode, id, owner: chat.ID, model: chat.Model };
     display(
-      mode === "voices" ? "" : mode === "speak" ? "Speaking" : "Starting mic",
+      mode === "voices"
+        ? ""
+        : ["speak", "stream"].includes(mode)
+          ? "Speaking"
+          : "Starting mic",
     );
     voiceCommand({
       Mode: mode,
       ID: id,
       Voice: p.speaker,
+      Microphone: p.microphone,
+      Gain: Number(p.gain),
       Language: p.language,
       Rate: Number(p.rate),
       Text: text,
@@ -93,6 +185,20 @@ const core = (() => {
   function receive({ ChatID, Kind, Text }) {
     if (!session || session.id !== ChatID) return;
     switch (Kind) {
+      case "input":
+        session.device = Text;
+        if (!picker.value)
+          picker.options[0].textContent = "Windows default · " + Text;
+        state.title = "Stop voice · " + Text;
+        return;
+      case "level":
+        if (session.mode === "meter") {
+          peak = Math.max(peak, Number(Text));
+          meter.value = Number(Text);
+          note.textContent =
+            peak === 0 ? "Listening for your voice…" : levelAdvice(peak);
+        }
+        return;
       case "language":
         option($("#language"), Text);
         return;
@@ -109,11 +215,18 @@ const core = (() => {
         display("Speaking");
         return;
       case "error":
+        if (session.mode === "meter") {
+          pause();
+          note.textContent = Text;
+          return;
+        }
         stop();
         if (panel.open) $("#voiceNote").textContent = Text;
         else warn("Voice · " + Text);
         return;
+      case "uncertain":
       case "heard":
+        session.uncertain = Kind === "uncertain";
         session.words = Text.trim().slice(0, 16000);
         return;
       case "missed":
@@ -127,6 +240,10 @@ const core = (() => {
     const done = session;
     session = null;
     display();
+    if (done.mode === "meter") {
+      note.textContent = levelAdvice(peak);
+      return;
+    }
     if (done.mode === "voices") {
       $("#voiceNote").textContent =
         $("#language").options.length === 1
@@ -151,19 +268,25 @@ const core = (() => {
       input.value = done.words;
       transcript = { owner: chat.ID, text: done.words };
       if (
+        done.uncertain ||
         enabled(webSwitch) ||
         enabled(agentSwitch) ||
         sharedWindow ||
         attachments.has(chat.ID) ||
         /^\/search\b/i.test(done.words)
       ) {
-        warn("Check the transcript, then press Send to use your tools.");
+        warn(
+          done.uncertain
+            ? "I may have misheard you. Edit the text or press Send."
+            : "Check the transcript, then press Send to use your tools.",
+        );
         input.focus();
       } else send("voice");
     }
     resume();
   }
   function talk() {
+    if (session?.mode === "meter") return stopMeter();
     if (session) return stop();
     if (!ready()) {
       warn("Choose a local model and finish the current reply first.");
@@ -177,6 +300,57 @@ const core = (() => {
     warn("");
     run("listen");
   }
+  function shouldRead(r) {
+    const mode = $("#speakMode").value;
+    return (
+      !r.muted &&
+      !r.stopRequested &&
+      !library &&
+      !$("dialog[open]") &&
+      (mode === "always" || (mode === "voice" && r.spoken))
+    );
+  }
+  function segment(mode, text = "") {
+    if (session?.mode !== "stream") return;
+    const id = session.id;
+    voiceCommand({ Mode: mode, ID: id, Text: text }).catch((e) =>
+      receive({ ChatID: id, Kind: "error", Text: String(e) }),
+    );
+  }
+  function clean(text) {
+    return text
+      .replace(
+        /\x60\x60\x60[\s\S]*?(?:\x60\x60\x60|$)/g,
+        "Code is in the chat.",
+      )
+      .replace(/https?:\/\/\S+/g, "link")
+      .replace(/[*#\x60]/g, "")
+      .trim();
+  }
+  function stream(r, final = false) {
+    if (!shouldRead(r) || (!final && (r.actions || r.screen || r.cloud)))
+      return;
+    const start = r.readAt || 0;
+    if (start >= 1350) return;
+    const pending = r.text.slice(start, 1350);
+    let count = pending.length;
+    if (!final) {
+      const boundary = /[.!?](?=\s)|\n/.exec(pending);
+      if (
+        !boundary ||
+        pending.slice(0, boundary.index + 1).includes("\x60".repeat(3))
+      )
+        return;
+      count = boundary.index + 1;
+    }
+    const chunk = clean(pending.slice(0, count));
+    r.readAt = start + count;
+    if (!chunk) return;
+    if (!r.streaming) {
+      r.streaming = true;
+      run("stream", chunk);
+    } else segment("part", chunk);
+  }
   function finish(r, kind, here) {
     if (kind === "failed" && here && r.agent && !r.screen && !library) {
       const b = add($("#notice"), "button", "Choose a window…");
@@ -184,30 +358,14 @@ const core = (() => {
         if (!reply && !sharedWindow) screenButton.click();
       };
     }
-    const mode = $("#speakMode").value;
-    if (
-      kind === "done" &&
-      here &&
-      !library &&
-      !$("dialog[open]") &&
-      r.text &&
-      (mode === "always" || (mode === "voice" && r.spoken))
-    ) {
-      const speak = r.text
-        .replace(/\x60\x60\x60[\s\S]*?\x60\x60\x60/g, "Code is in the chat.")
-        .replace(/https?:\/\/\S+/g, "link")
-        .replace(/[*#`]/g, "")
-        .trim();
-      if (speak) {
-        run(
-          "speak",
-          speak.length > 1400
-            ? speak.slice(0, 1350) + "… Read the rest in chat."
-            : speak,
-        );
+    if (kind === "done" && here && shouldRead(r) && r.text) {
+      stream(r, true);
+      if (r.streaming && session?.mode === "stream") {
+        if (r.text.length > 1350) segment("part", "Read the rest in chat.");
+        segment("finish");
         return;
       }
-    }
+    } else if (session?.mode === "stream") pause();
     resume();
   }
   function sync() {
@@ -218,6 +376,7 @@ const core = (() => {
     if (orb.parentElement !== slot) slot.prepend(orb);
     if (
       session &&
+      !panel.open &&
       (session.owner !== chat.ID ||
         session.model !== chat.Model ||
         library ||
@@ -264,6 +423,7 @@ const core = (() => {
     $("#voiceNote").textContent = "Checking Windows voices…";
     panel.showModal();
     run("voices");
+    loaded.then(refreshInputs);
   };
   $("#coreDone").onclick = $("#closeCore").onclick = () => panel.close();
   panel.onclose = () => {
@@ -317,6 +477,7 @@ const core = (() => {
   return {
     pause,
     receive,
+    stream,
     finish,
     sync,
     isTranscript: (text) =>
@@ -330,7 +491,7 @@ const core = (() => {
         steps: "Explain in short numbered steps.",
       })[$("#tone").value] || "") +
       (spoken
-        ? " Reply conversationally in short sentences suitable for speaking."
+        ? " Answer in one or two short spoken sentences unless the user asks for detail."
         : ""),
   };
 })();

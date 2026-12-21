@@ -1736,3 +1736,80 @@ header:has(#voiceState:not([hidden])) .build {
     transition: none;
   }
 }
+
+#micPanel {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #303030;
+  border-radius: 12px;
+  background: #121212;
+}
+#coreSettings #micPanel div {
+  margin-top: 8px;
+}
+#coreSettings #micPanel div:first-child {
+  margin: 0 0 7px;
+  font-weight: 600;
+}
+#coreSettings #microphone {
+  width: 100%;
+  max-width: 100%;
+  background: #080808;
+}
+#refreshInputs {
+  padding: 3px 0;
+  color: #bbb;
+  font-size: 12px;
+}
+#gain {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  accent-color: #ddd;
+}
+#gainLabel {
+  font-variant-numeric: tabular-nums;
+  width: 42px;
+  text-align: right;
+}
+#inputMeter {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+}
+#inputMeter::-webkit-meter-bar {
+  background: #292929;
+  border: 0;
+}
+#inputMeter::-webkit-meter-optimum-value {
+  background: #83dfac;
+}
+#inputMeter::-webkit-meter-suboptimum-value {
+  background: #f0bb73;
+}
+#testInput {
+  padding: 6px 12px;
+  border: 1px solid #383838;
+  background: #202020;
+}
+#testInput[aria-pressed="true"] {
+  background: #173227;
+  color: #b9f4d0;
+}
+#coreSettings {
+  width: min(450px, 94%);
+  padding-top: 0;
+}
+#coreSettings .coreTitle {
+  position: sticky;
+  top: 0;
+  padding: 16px 0 8px;
+  background: #0b0b0b;
+  z-index: 2;
+}
+#coreSettings .coreFoot {
+  position: sticky;
+  bottom: -22px;
+  background: #0b0b0b;
+  padding: 12px 0;
+}

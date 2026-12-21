@@ -33,3 +33,69 @@ func TestVoiceWorker(t *testing.T) {
 		t.Fatal("test speech failed", err)
 	}
 }
+
+func TestSpeechSegments(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	chunks := make(chan string, 2)
+	chunks <- "First sentence."
+	chunks <- "Unicode Žąsis. 'Quote' $variable"
+	close(chunks)
+	var got []string
+	err := runSpeech(ctx, voiceRequest{Mode: "streamtest", chunks: chunks}, func(k, s string) {
+		if k == "error" {
+			t.Error(s)
+		}
+		if k == "read" {
+			got = append(got, s)
+		}
+	})
+	if err != nil || len(got) != 2 || got[1] != "Unicode Žąsis. 'Quote' $variable" {
+		t.Fatal(err, got)
+	}
+}
+
+func TestAudioPipe(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	passed := false
+	err := runSpeech(ctx, voiceRequest{Mode: "pcmtest"}, func(k, s string) {
+		if k == "error" {
+			t.Error(s)
+		}
+		if k == "tested" && s == "32000" {
+			passed = true
+		}
+	})
+	if err != nil || !passed {
+		t.Fatal(err, passed)
+	}
+}
+
+func TestInputEnumeration(t *testing.T) {
+	for _, d := range microphones() {
+		if d.Name == "" || d.ID == "" {
+			t.Fatal("missing input metadata")
+		}
+	}
+}
+
+func TestRecognitionStream(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	var status string
+	err := runSpeech(ctx, voiceRequest{Mode: "recognizetest"}, func(k, s string) {
+		if k == "error" {
+			t.Error(s)
+		}
+		if k == "skip" || k == "recognizer" {
+			status = k
+		}
+	})
+	if status == "skip" {
+		t.Skip("No desktop speech recognizer installed")
+	}
+	if err != nil || status != "recognizer" {
+		t.Fatal(err, status)
+	}
+}

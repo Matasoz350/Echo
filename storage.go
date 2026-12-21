@@ -20,6 +20,7 @@ type modelItem struct {
 type task struct {
 	Screen *windowRef
 	Cloud  bool
+	Spoken bool
 	City   string
 	conversation
 	Store, Target, Digest    string
@@ -115,7 +116,7 @@ func (s *storage) close() {
 	}
 }
 func (s *storage) scan(ctx context.Context, send func(event)) error {
-	rows, e := s.db.Query("SELECT key FROM storage WHERE key != 'preferred' ORDER BY key")
+	rows, e := s.db.Query("SELECT key FROM storage WHERE key GLOB '[A-Z]:' ORDER BY key")
 	if e != nil {
 		return e
 	}
@@ -269,4 +270,18 @@ func (s *storage) run(ctx context.Context, kind string, t task, send func(event)
 		return nil
 	}
 	return errors.New("Unknown action.")
+}
+
+func (s *storage) lastModel() string {
+	var tag string
+	s.db.QueryRow("SELECT value FROM storage WHERE key='lastModel'").Scan(&tag)
+	return tag
+}
+
+func (s *storage) rememberModel(tag string) error {
+	if tag == "" || len(tag) > 512 || strings.ContainsAny(tag, "\x00\n\r") {
+		return errors.New("Invalid model name.")
+	}
+	_, err := s.db.Exec("INSERT OR REPLACE INTO storage VALUES('lastModel',?)", tag)
+	return err
 }
