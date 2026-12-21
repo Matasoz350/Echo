@@ -212,7 +212,21 @@ func windowClick(ctx context.Context, w windowRef, x, y, width, height int) erro
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	// Managed buttons can discard synthetic mouse-up messages when the real
+	// pointer is elsewhere. Activate that exact control without moving the cursor.
+	var buf [256]uint16
+	user32.NewProc("GetClassNameW").Call(h, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	class := strings.ToLower(windows.UTF16ToString(buf[:]))
+	if class == "button" || strings.HasPrefix(class, "windowsforms") && strings.Contains(class, ".button.") {
+		var result uintptr
+		ok, _, _ := user32.NewProc("SendMessageTimeoutW").Call(h, 0xF5, 0, 0, 2, 2000, uintptr(unsafe.Pointer(&result)))
+		if ok == 0 {
+			return errors.New("The button did not acknowledge the press. Check the app before retrying.")
+		}
+		return nil
+	}
 	post := user32.NewProc("PostMessageW")
+	post.Call(h, 0x200, 0, pack())
 	down, _, _ := post.Call(h, 0x201, 1, pack())
 	if down == 0 {
 		return errors.New("The app rejected the click.")

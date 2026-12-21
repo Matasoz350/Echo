@@ -119,7 +119,8 @@ public static class EchoControlTest {
 		t.Fatal(err)
 	}
 	if got := waitFile("result.txt"); got != text {
-		t.Errorf("visual click result %q", got)
+		inspect()
+		t.Fatalf("visual click result %q (%d x %d)", got, after.width, after.height)
 	}
 	if err := os.Remove(filepath.Join(dir, "result.txt")); err != nil {
 		t.Fatal(err)
