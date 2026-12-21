@@ -23,6 +23,7 @@ type searchHit struct {
 }
 
 var webClient = &http.Client{Timeout: 14 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+var newsQuestion = regexp.MustCompile(`(?i)\b(news|headlines|naujienos|naujienas)\b`)
 var hostname = regexp.MustCompile("(?i)^(?:[a-z0-9][a-z0-9-]*\\.)+[a-z]{2,}$")
 
 // The HTTP client only contacts the search service. Opening a result is
@@ -122,7 +123,10 @@ func webSearch(ctx context.Context, q string) ([]searchHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Echo/0.10.0")
+	if newsQuestion.MatchString(q) {
+		req.URL.RawQuery += "&df=d"
+	}
+	req.Header.Set("User-Agent", "Echo/0.16.0")
 	resp, err := webClient.Do(req)
 	if err != nil {
 		return nil, errors.New("Couldn't reach DuckDuckGo. Check your internet connection.")

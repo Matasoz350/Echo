@@ -12,7 +12,7 @@ import (
 
 // Parse without running any desktop actions on the build machine.
 func TestControlScriptSyntax(t *testing.T) {
-	for _, file := range []string{"controls.ps1", "interact.ps1"} {
+	for _, file := range []string{"controls.ps1", "interact.ps1", "voice.ps1"} {
 		cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop'; [void][scriptblock]::Create([IO.File]::ReadAllText((Resolve-Path './"+file+"').Path))")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, out)

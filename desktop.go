@@ -26,6 +26,7 @@ type desktopTools struct {
 	interact   func(context.Context, interaction) (string, bool, error)
 	enabled    atomic.Bool
 	execute    func(context.Context, desktopStep) error
+	visible    func(context.Context, string) bool
 	gameStatus func(context.Context, desktopStep) string
 	escape     func() bool
 	pause      time.Duration
@@ -243,6 +244,21 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 		verified := s.ID == "account"
 		if verified {
 			label += " · active profile verified"
+		}
+		if d.visible != nil && (s.ID == "notepad" || s.ID == "paint" || s.ID == "calculator" || s.ID == "steam" || s.ID == "shortcut") {
+			name := s.ID
+			if s.ID == "shortcut" {
+				name = s.Name
+			}
+			if d.visible(ctx, name) {
+				label += " · window visible"
+				verified = true
+			} else {
+				label += " · window not confirmed"
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 		}
 		if s.ID == "game" && d.gameStatus != nil {
 			send(event{Kind: "phase", Text: "Agent · Checking Steam launch · Esc to stop"})

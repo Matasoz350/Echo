@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"sync/atomic"
 	"unsafe"
 
 	webview "github.com/jchv/go-webview2"
@@ -38,9 +40,17 @@ func configureDPI() (uint, uint) {
 	return min(1120*dpi/96, uint(width)*94/100), min(760*dpi/96, uint(height)*88/100)
 }
 
+var floating atomic.Bool
+
 func trackDPI(w webview.WebView) {
 	hwnd := uintptr(w.Window())
-	limits := func(dpi int) { w.SetSize(700*dpi/96, 480*dpi/96, webview.HintMin) }
+	limits := func(dpi int) {
+		if floating.Load() {
+			w.SetSize(340*dpi/96, 420*dpi/96, webview.HintMin)
+			return
+		}
+		w.SetSize(700*dpi/96, 480*dpi/96, webview.HintMin)
+	}
 	limits(96)
 	get := user32.NewProc("GetDpiForWindow")
 	if get.Find() == nil {
@@ -71,4 +81,52 @@ func trackDPI(w webview.WebView) {
 		return result
 	})
 	subclass.Call(hwnd, callback, 1, 0)
+}
+
+// Keep one WebView and its running tasks when switching between layouts.
+func floatWindow(w webview.WebView) func(bool) error {
+	h := uintptr(w.Window())
+	var before windows.Rect
+	var maximized bool
+	return func(on bool) error {
+		if on == floating.Load() {
+			return nil
+		}
+		dpi := 96
+		if proc := user32.NewProc("GetDpiForWindow"); proc.Find() == nil {
+			if n, _, _ := proc.Call(h); n != 0 {
+				dpi = int(n)
+			}
+		}
+		show := user32.NewProc("ShowWindow")
+		z := ^uintptr(1)
+		if on {
+			zoom, _, _ := user32.NewProc("IsZoomed").Call(h)
+			maximized = zoom != 0
+			if maximized {
+				show.Call(h, 9)
+			}
+			if ok, _, _ := user32.NewProc("GetWindowRect").Call(h, uintptr(unsafe.Pointer(&before))); ok == 0 {
+				return errors.New("Could not read Echo's window size.")
+			}
+		}
+		r := before
+		if on {
+			z = ^uintptr(0)
+			r.Left = max(r.Left, r.Right-int32(405*dpi/96))
+			r.Bottom = r.Top + min(r.Bottom-r.Top, int32(545*dpi/96))
+			w.SetSize(340*dpi/96, 420*dpi/96, webview.HintMin)
+		} else {
+			w.SetSize(700*dpi/96, 480*dpi/96, webview.HintMin)
+		}
+		floating.Store(on)
+		if ok, _, _ := user32.NewProc("SetWindowPos").Call(h, z, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 0x0040); ok == 0 {
+			floating.Store(!on)
+			return errors.New("Could not change window size.")
+		}
+		if !on && maximized {
+			show.Call(h, 3)
+		}
+		return nil
+	}
 }

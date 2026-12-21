@@ -36,7 +36,10 @@ var memoryScript string
 //go:embed memory_rules.js
 var memoryRules string
 
-var version = "0.15.0"
+//go:embed core.js
+var coreScript string
+
+var version = "0.16.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -143,6 +146,22 @@ func main() {
 		b, _ := json.Marshal(v)
 		w.Dispatch(func() { w.Eval("window.receive(" + string(b) + ")") })
 	}
+	voice := &speechWorker{send: send}
+	defer voice.close()
+	bind("voiceCommand", voice.start)
+	bind("floatCore", floatWindow(w))
+	bind("readCore", func() string {
+		var value string
+		db.QueryRow("SELECT value FROM storage WHERE key='core'").Scan(&value)
+		return value
+	})
+	bind("saveCore", func(value string) error {
+		if len(value) > 2048 || !json.Valid([]byte(value)) {
+			return os.ErrInvalid
+		}
+		_, err := db.Exec("INSERT OR REPLACE INTO storage VALUES('core',?)", value)
+		return err
+	})
 	stores.desktop = windowsDesktop(folder)
 	stores.desktop.screen = windowsScreen()
 	bind("listScreenWindows", screenWindows)
@@ -158,6 +177,6 @@ func main() {
 	defer background.shutdown()
 	bind("startJob", background.start)
 	bind("cancelJob", background.cancel)
-	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "/*MEMORY*/", memoryRules+"\n"+memoryScript, "__VERSION__", version).Replace(page))
+	w.SetHtml(strings.NewReplacer("<!--LOGOS-->", logos, "/*STYLE*/", style, "/*CATALOG*/", catalog, "/*FIT*/", fitScript, "/*SCRIPT*/", script, "/*MEMORY*/", memoryRules+"\n"+memoryScript+"\n"+coreScript, "__VERSION__", version).Replace(page))
 	w.Run()
 }

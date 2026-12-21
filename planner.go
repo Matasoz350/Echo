@@ -204,7 +204,19 @@ func localPlan(ctx context.Context, c conversation, p string, original []desktop
 		if err == nil && preservesSteps(original, plan) {
 			return plan, nil
 		}
-		feedback = " The first plan was incomplete or invalid. Include every requested action in order. Copy names literally and preserve the Steam account before the game."
+		feedback = " Rebuild the plan. Use exact target words from the request and a named site for each search or channel. Put the Steam account before the game."
+		if err == nil {
+			feedback += " You omitted an action. Include every requested destination in order."
+		}
+		if len(actions) > 0 && len(actions) <= maxActions {
+			var kinds []string
+			for _, a := range actions {
+				if simpleTarget.MatchString(a.Action) && len(a.Action) < 16 {
+					kinds = append(kinds, a.Action)
+				}
+			}
+			feedback += " Rejected action sequence: " + strings.Join(kinds, ", ") + "."
+		}
 	}
 	return nil, errPlan
 }

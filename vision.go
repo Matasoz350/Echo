@@ -246,6 +246,7 @@ func (d *desktopTools) see(ctx context.Context, t task, send func(event)) error 
 	}
 	history := ""
 	var last string
+	refreshed := false
 	for n := 0; n <= maxVisualSteps; n++ {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -299,6 +300,13 @@ func (d *desktopTools) see(ctx context.Context, t task, send func(event)) error 
 			return err
 		}
 		if !sameArea(frame, now, x, y) {
+			if !refreshed && frame.width == now.width && frame.height == now.height {
+				refreshed = true
+				phase("The window changed. Checking a fresh view")
+				history += "The last proposal was discarded before input because the window changed. Reassess the current view.\n"
+				n--
+				continue
+			}
 			return errors.New("The target changed during review. No input was sent.")
 		}
 		if ctx.Err() != nil || !d.enabled.Load() {

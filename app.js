@@ -666,6 +666,7 @@ function render() {
   }
   if (storagePage) renderStorage();
   else if (library) renderLibrary();
+  core.sync();
 }
 let followReply = true;
 $("#feed").addEventListener(
@@ -819,7 +820,7 @@ function updateModes() {
         (enabled(agentSwitch) ? " · Review actions" : " · View only"),
     );
   if (!sharedWindow && enabled(webSwitch))
-    hints.push("Web on · Message text goes to DuckDuckGo");
+    hints.push("Web on · DuckDuckGo searches · Open-Meteo weather");
   if (!sharedWindow && enabled(agentSwitch))
     hints.push("Agent on · Up to 8 actions · Esc to stop");
   if (
@@ -947,7 +948,10 @@ function setProgress(text, pct) {
 async function start(kind, c = {}) {
   if (kind === "chat") {
     if (reply || ["move", "remove"].includes(job)) return;
+    core.pause();
     reply = {
+      spoken: c.Spoken,
+      cloud: c.Cloud,
       owner: chat,
       agent: c.Agent,
       screen: !!c.Screen,
@@ -969,7 +973,8 @@ async function start(kind, c = {}) {
   try {
     const file = attachments.get(c.ID);
     if (kind === "chat") {
-      if (!c.Screen) c = await withContext(c);
+      if (c.Cloud) c = { ID: c.ID, Prompt: c.Prompt, Cloud: true };
+      else if (!c.Screen) c = await withContext(c);
       if (reply.stopRequested) {
         window.receive({ Job: kind, ChatID: c.ID, Kind: "stopped" });
         return;
@@ -980,6 +985,7 @@ async function start(kind, c = {}) {
     if (
       kind === "chat" &&
       !c.Screen &&
+      !c.Cloud &&
       file &&
       attachments.get(c.ID) === file
     ) {
@@ -1085,11 +1091,14 @@ function onReply({ Kind, Text, ChatID, Sources, Facts, Verified, Review }) {
     warn("The model returned an empty reply. Try another prompt.");
   if (Kind === "failed") warn(reply.owner.Model + " — " + Text);
   if (Kind === "stopped") warn("Reply stopped.");
+  const finished = reply;
   reply = null;
   render();
+  core.finish(finished, Kind, here);
 }
 window.receive = (v) => {
   const { Job, Kind, Text, Models, Items, Percent } = v;
+  if (Job === "voice") return core.receive(v);
   if (Job === "chat") {
     onReply(v);
     return;
@@ -1227,6 +1236,10 @@ async function withContext(c) {
     (c.Web ? "on" : "off") +
     "\nMemory result this turn: " +
     (receipt?.status || "No write requested") +
+    "\n" +
+    core.instructions(c.Spoken) +
+    "\nLocal date and time: " +
+    new Date().toString() +
     "\nSaved notes: " +
     JSON.stringify(notes);
   const messages = [{ role: "system", content: system }, ...c.Messages];
@@ -1244,7 +1257,7 @@ async function withContext(c) {
   return { ...c, Messages: messages };
 }
 
-function send() {
+function send(mode) {
   if (reply) {
     if (reply.owner.ID === chat.ID) stopReply();
     return;
@@ -1253,29 +1266,40 @@ function send() {
     text = input.value.trim();
   if (!text || !online || ["remove", "move"].includes(job) || !chat.Model)
     return;
+  const cloud = mode === "cloud",
+    spoken = mode === "voice" || core.isTranscript(text);
+  core.clearTranscript();
   input.value = "";
   drafts.delete(chat.ID);
-  const screen = sharedWindow;
+  const screen = cloud ? null : sharedWindow;
   if (screen) selectWindow(null);
-  if (!screen && refersToMemory(text)) {
+  if (!cloud && !screen && refersToMemory(text)) {
     memoryFollowUp(chat.Messages, text);
     return;
   }
   chat.Messages.push({ role: "user", content: text });
   persist(chat);
   const node = add($("#feed"), "article", text, "user");
-  if (!screen) captureMemory(chat.Messages.at(-1), node);
+  if (!cloud && !screen) captureMemory(chat.Messages.at(-1), node);
   add($("#feed"), "p", "", "waiting");
   start("chat", {
     ...chat,
+    Cloud: cloud,
+    Spoken: spoken,
+    City:
+      !cloud && !screen && (enabled(webSwitch) || text.startsWith("/search "))
+        ? $("#city").value
+        : "",
     Prompt: text,
     Screen: screen,
-    Agent: enabled(agentSwitch),
+    Agent: !cloud && enabled(agentSwitch),
     Web:
+      !cloud &&
       !screen &&
       ((enabled(webSwitch) && !receipts.has(chat.Messages.at(-1))) ||
         text.startsWith("/search ")),
     AutoRemember:
+      !cloud &&
       !screen &&
       autoMemory.checked &&
       !receipts.has(chat.Messages.at(-1)) &&

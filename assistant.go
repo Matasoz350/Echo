@@ -175,6 +175,16 @@ func (s *storage) assist(ctx context.Context, t task, send func(event)) (bool, e
 		if sensitive(q) {
 			return false, errors.New("This looks private. Remove sensitive details or turn off Web.")
 		}
+		if city, tomorrow, weather := weatherLocation(q, t.City); weather {
+			send(event{Kind: "phase", Text: "Checking Open-Meteo"})
+			report, err := weatherReport(ctx, city, tomorrow)
+			if err != nil {
+				return true, err
+			}
+			send(event{Kind: "sources", Sources: []sourceLink{{Title: "Weather data by Open-Meteo", URL: "https://open-meteo.com/"}}})
+			send(event{Kind: "token", Text: report})
+			return true, nil
+		}
 		send(event{Kind: "phase", Text: "Searching DuckDuckGo"})
 		hits, err := webSearch(ctx, q)
 		if err != nil {

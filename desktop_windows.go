@@ -156,7 +156,7 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 }
 
 func windowsDesktop(workspace string) *desktopTools {
-	d := &desktopTools{gameStatus: steamStatus, pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
+	d := &desktopTools{visible: visibleApp, gameStatus: steamStatus, pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
 	d.interact = interactWindows
 	d.approveUI = func(ctx context.Context, steps []desktopStep) error { return reviewControls(ctx, d, steps) }
 	d.execute = func(ctx context.Context, s desktopStep) error {
@@ -228,4 +228,31 @@ func windowsDesktop(workspace string) *desktopTools {
 		return nil
 	}
 	return d
+}
+
+// A process match verifies window visibility only, never the state of a game,
+// account or document. Do not retry launches when Windows is slow.
+func visibleApp(ctx context.Context, name string) bool {
+	names := strings.Split(processNames(name), ",")
+	if strings.EqualFold(name, "paint") {
+		names = append(names, "mspaint")
+	}
+	timer := time.NewTimer(2600 * time.Millisecond)
+	defer timer.Stop()
+	for {
+		for _, w := range screenWindows() {
+			for _, n := range names {
+				if strings.EqualFold(w.App, n) {
+					return true
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-timer.C:
+			return false
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
 }

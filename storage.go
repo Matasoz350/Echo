@@ -19,6 +19,8 @@ type modelItem struct {
 }
 type task struct {
 	Screen *windowRef
+	Cloud  bool
+	City   string
 	conversation
 	Store, Target, Digest    string
 	Prompt                   string
@@ -193,6 +195,9 @@ func removeModel(ctx context.Context, name, digest string) error {
 	return nil
 }
 func (s *storage) run(ctx context.Context, kind string, t task, send func(event)) error {
+	if kind == "chat" && t.Cloud {
+		return cloudQuestion(ctx, t, send)
+	}
 	if kind == "scan" {
 		return s.scan(ctx, send)
 	}

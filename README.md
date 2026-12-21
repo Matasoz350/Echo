@@ -7,11 +7,19 @@ Windows x64 desktop client for local Ollama chat. This is a portable preview.
 3. Choose Model library, download a model and click Chat. If you already have a compatible local chat model, select it in the chat header. Click the refresh arrow after starting Ollama.
 4. Send with Enter. Shift + Enter adds a line. Click the square to stop a response.
 
-Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet access and several GB of space. Use local models only. For stricter offline operation, disable Ollama cloud features in Ollama. Echo stores chats in an unencrypted SQLite database at %LOCALAPPDATA%\Echo\echo.db. Models are managed by Ollama. Share only the clean distribution ZIP, never your data directory.
+Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet access and several GB of space. Normal chats use local models. Echo Core offers a separate cloud option for a single question. For stricter offline operation, disable Ollama cloud features in Ollama. Echo stores chats in an unencrypted SQLite database at %LOCALAPPDATA%\Echo\echo.db. Models are managed by Ollama. Share only the clean distribution ZIP, never your data directory.
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Web and Agent Mode in 0.15.0
+## Echo Core in 0.16.0
+
+- Tap the orb or microphone and wait for **Listening**. Speak one phrase, then pause. With a local model selected, a plain voice question sends automatically. With Web, Agent Mode, a shared window or an attachment, review the transcript and press Send. Clear an existing draft before dictation.
+- Open **Echo Core** in the top bar. Choose a Windows speech language, voice, playback speed, reply style and optional weather city. Try **Test voice**. These settings are saved in the local database. The available languages and voice quality depend on your Windows desktop speech packs. Check desktop microphone access in Windows privacy settings if needed.
+- **Listen for “Hey Echo”** is off on launch. Enable it and click Done. While the green Hey Echo indicator is visible, the microphone listens for the wake phrase, including while another app has focus. Say “Hey Echo”, pause until **Listening**, then speak. Use the green indicator or Esc to stop voice. Echo pauses wake listening during replies and speech. Leave it off in shared spaces. Speech recognition can make mistakes. Transcripts enter the same chat and memory system as typed messages. Echo does not save raw microphone audio.
+- The window icon next to Echo Core switches between your full workspace and a compact always-on-top chat. Click again to restore.
+- To ask a single cloud question, type the prompt without sending, then choose **Echo Core → Ask Ollama Cloud**. Check the preview and click **Send once**. This optional feature requires an [Ollama account](https://docs.ollama.com/cloud) and a working local Ollama installation. Sign in through Ollama and run `ollama pull gpt-oss:120b-cloud` if needed. Usage limits and charges may apply. Only the displayed question is sent, without chat history, memory, attachments, screen, PC information or tools. The question and response remain in local chat history. There is no automatic cloud fallback.
+
+## Web and Agent Mode
 
 Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
 
@@ -21,11 +29,11 @@ Choose an installed local vision model and open the app you want to share. Click
 
 Echo checks the model's vision capability before capturing. Only the chosen window's client area is captured. Images stay in memory and go to the local Ollama endpoint, without web search, attachments, chat history or memory. Echo saves your message and the text response in chat history. Avoid private information and check every proposed action. Screen sharing expires after that task. Press Stop or Esc to cancel.
 
-The model looks again after input. Visual observations can be wrong. Echo stops if the image stays identical, the selected window disappears or the proposed point changes during review. Some apps block capture, ignore window clicks, or lack accessible text fields. Restore minimized windows and use the standard Agent Mode tools when appropriate.
+The model looks again after input. Visual observations can be wrong. Echo stops if the image stays identical or the selected window disappears. If the target changes during review, Echo discards the approval and can inspect a fresh image once. Any new action requires a new review. Some apps block capture, ignore window clicks, or lack accessible text fields. Restore minimized windows and use the standard Agent Mode tools when appropriate.
 
 ### Web
 
-Turn on Web to look up each message, or type `/search How hot is Venus?` for a single search. The text of the current search goes to DuckDuckGo, which receives the request from your computer. Echo excludes earlier chat history, saved notes, attachments and PC details from that request. Leave personal information out of searches. Direct memory saves and standalone desktop actions skip the lookup.
+Turn on Web to look up each message, or type `/search How hot is Venus?` for a single search. Try “Weather in Paris tomorrow” for a direct forecast. Weather lookups send the city to Open-Meteo and use the first matching location. Check the returned city and country. Echo requests results from the past day for news and headline searches. For ordinary searches, the text of the current search goes to DuckDuckGo, which receives the request from your computer. Echo excludes earlier chat history, saved notes, attachments and PC details from that request. Leave personal information out of searches. Direct memory saves and standalone desktop actions skip the lookup.
 
 Echo sends up to five public search snippets to your local model. It shows the result links below the answer and stores the titles and links with chat history. Check the links for important answers. Snippets can be incomplete, citation numbers can be wrong and the service may block automated searches. Echo shows an error when the service provides no usable results. It never gives search results permission to run desktop actions.
 
@@ -36,6 +44,8 @@ No password, shell token or administrator access is needed. When switched on, Ec
 ### App controls
 
 Try “In Steam, click Library then type Rob Run into Search” or “In Discord, search for project”. For other visible apps, use the process name without .exe and the control label. Echo previews the sequence for approval. Review each button, since pressing it can change data. Press Esc or Stop to cancel remaining actions.
+
+For supported app launches, Echo checks for a visible matching process window. A visible window may already have been open. It does not prove that the entire task succeeded. If an action fails, use Choose a window to inspect the relevant app with a vision model. Request only the remaining steps.
 
 Echo uses Windows UI Automation to locate named controls, refreshes the match for each step, and stops on ambiguous or inaccessible targets. The text is set through a writable value and checked by reading it back. Search fields may be replaced. Other populated fields and password controls are skipped. The field value is the only result verified by typing. Named app controls do not submit a search by pressing Enter, send arbitrary keystrokes, capture screenshots or report button invocation alone as success. Some apps only expose controls when accessibility is enabled. Window contents are not sent to Ollama by this feature.
 

@@ -18,7 +18,7 @@ func testFrame(level byte) screenFrame {
 	return screenFrame{p, 360, 240}
 }
 func TestVisionTurn(t *testing.T) {
-	for _, mode := range []string{"allow", "view", "reject", "changed", "text model", "cloud", "bad text", "unchanged"} {
+	for _, mode := range []string{"allow", "view", "reject", "changed", "text model", "cloud", "bad text", "unchanged", "replan"} {
 		t.Run(mode, func(t *testing.T) {
 			turn := testTurn("Click the blue tab")
 			turn.Agent = mode != "view"
@@ -29,6 +29,12 @@ func TestVisionTurn(t *testing.T) {
 			st := &screenTools{
 				capture: func(ctx context.Context, w windowRef) (screenFrame, error) {
 					captures++
+					if mode == "replan" && captures >= 2 {
+						if clicks > 0 {
+							return testFrame(100), nil
+						}
+						return testFrame(248), nil
+					}
 					if (captures == 2 && mode == "changed") || (clicks > 0 && mode != "unchanged") {
 						return testFrame(248), nil
 					}
@@ -66,7 +72,7 @@ func TestVisionTurn(t *testing.T) {
 					if mode == "bad text" {
 						answer = `{"action":"type","target":"Search","text":"invented"}`
 					}
-					if queries > 1 {
+					if queries > 1 && (mode != "replan" || queries > 2) {
 						answer = `{"action":"done","observation":"Blue tab visible"}`
 					}
 					out, _ := json.Marshal(map[string]any{"message": message{Content: answer}})
@@ -85,6 +91,10 @@ func TestVisionTurn(t *testing.T) {
 				}
 			})
 			switch mode {
+			case "replan":
+				if err != nil || clicks != 1 || queries != 3 || reviews != 2 {
+					t.Fatal(err, clicks, queries, reviews)
+				}
 			case "allow":
 				if err != nil || clicks != 1 || queries != 2 || reviews != 1 {
 					t.Fatal(err, clicks, queries, reviews)

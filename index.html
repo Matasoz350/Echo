@@ -82,6 +82,46 @@
         <button id="back">‹　Chat</button><span id="modelLogo" hidden></span
         ><select id="active" aria-label="Chat model"></select>
         <div class="space"></div>
+        <button
+          id="voiceState"
+          hidden
+          title="Stop voice"
+          aria-live="polite"
+        ></button>
+        <button id="openCore" title="Voice, preferences and cloud">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4" />
+          </svg>
+          Echo Core
+        </button>
+        <button
+          id="pinCore"
+          aria-label="Float Echo above other windows"
+          title="Float above other windows"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <rect
+              x="11"
+              y="10"
+              width="8"
+              height="7"
+              rx="1"
+              fill="currentColor"
+            />
+          </svg>
+        </button>
         <button id="delete" title="Delete chat" aria-label="Delete chat">
           <svg viewBox="0 0 24 24">
             <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
@@ -91,12 +131,16 @@
       </header>
       <div id="notice" hidden role="alert"></div>
       <section id="chat">
+        <div id="miniStage" hidden></div>
         <div id="feed" hidden></div>
         <div id="welcome">
+          <button id="orb" title="Speak to Echo" aria-label="Speak to Echo">
+            <canvas width="380" height="380" aria-hidden="true"></canvas>
+          </button>
           <div class="identity">
             <div id="heroIcon"></div>
             <div>
-              <small>Local workspace</small>
+              <small>Echo Core</small>
               <h1>Echo</h1>
             </div>
           </div>
@@ -111,7 +155,7 @@
               id="webMode"
               role="switch"
               aria-checked="false"
-              title="Search DuckDuckGo with each question"
+              title="Search with DuckDuckGo or use Open-Meteo for weather"
             >
               Web<span></span>
             </button>
@@ -167,7 +211,19 @@
               aria-label="Message"
               placeholder="Enter a prompt…"
             ></textarea
-            ><button class="accent" id="send" aria-label="Send message">
+            ><button id="mic" aria-label="Speak to Echo" title="Speak to Echo">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+              >
+                <rect x="8" y="2" width="8" height="13" rx="4" />
+                <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" />
+              </svg>
+            </button>
+            <button class="accent" id="send" aria-label="Send message">
               ↑
             </button>
           </div>
@@ -441,10 +497,10 @@
       </p>
       <h3>Web</h3>
       <p>
-        Search DuckDuckGo with the text of each question. Keep personal details
-        out of searches. Chat history, attachments, saved memories and hardware
-        details stay out of the search request. Use <b>/search</b> for a single
-        lookup.
+        Ask about weather by city via Open-Meteo, or search DuckDuckGo with your
+        question. Keep personal details out of searches. Chat history,
+        attachments, saved memories and hardware details stay out of the search
+        request. Use <b>/search</b> for a single lookup.
       </p>
       <h3>Screen</h3>
       <p>
@@ -493,6 +549,90 @@
         does not send Enter or submit messages automatically.
       </p>
       <div><button id="closeHelp" class="accent">Got it</button></div>
+    </dialog>
+    <dialog id="coreSettings">
+      <div class="coreTitle">
+        <h2>Echo Core</h2>
+        <button id="closeCore" aria-label="Close settings">×</button>
+      </div>
+      <p class="coreNote">
+        Voice runs on this PC. Transcripts are saved like typed chats.
+      </p>
+      <div>
+        <label for="wake">Listen for “Hey Echo”</label
+        ><input id="wake" type="checkbox" />
+      </div>
+      <p class="coreNote">
+        For this session only. Say “Hey Echo”, pause until Listening, then ask a
+        question. Web and desktop requests wait for you to press Send.
+      </p>
+      <div>
+        <label for="language">Recognition</label
+        ><select id="language">
+          <option value="">Automatic</option>
+        </select>
+      </div>
+      <div>
+        <label for="speakMode">Read replies aloud</label
+        ><select id="speakMode">
+          <option value="voice">Voice chats</option>
+          <option value="always">All chats</option>
+          <option value="off">Never</option>
+        </select>
+      </div>
+      <div>
+        <label for="speaker">Windows voice</label
+        ><select id="speaker">
+          <option value="">System default</option>
+        </select>
+      </div>
+      <div>
+        <label for="rate">Speed</label
+        ><input id="rate" type="range" min="-5" max="5" value="0" /><button
+          id="sample"
+        >
+          Test voice
+        </button>
+      </div>
+      <p id="voiceNote" role="status"></p>
+      <div>
+        <label for="tone">Reply style</label
+        ><select id="tone">
+          <option value="">Natural</option>
+          <option value="brief">Brief</option>
+          <option value="steps">Step by step</option>
+        </select>
+      </div>
+      <div>
+        <label for="city">Weather city</label
+        ><input
+          id="city"
+          maxlength="60"
+          placeholder="Optional"
+          autocomplete="off"
+        />
+      </div>
+      <p class="coreNote">
+        With Web on, a weather question sends the city to Open-Meteo. Other
+        searches use DuckDuckGo.
+      </p>
+      <div class="coreFoot">
+        <button id="cloudOnce">Ask Ollama Cloud…</button
+        ><button class="accent" id="coreDone">Done</button>
+      </div>
+    </dialog>
+    <dialog id="cloudReview">
+      <h2>Ask Ollama Cloud once</h2>
+      <p>
+        Only this message goes to GPT-OSS 120B through your Ollama account.
+        Usage limits or charges may apply. Memory, files, screen and tools stay
+        off.
+      </p>
+      <pre id="cloudText"></pre>
+      <div>
+        <button id="noCloud">Cancel</button
+        ><button class="accent" id="yesCloud">Send once</button>
+      </div>
     </dialog>
     <script type="application/json" id="catalog">
       /*CATALOG*/

@@ -1488,3 +1488,251 @@ dialog {
   max-height: 9vh;
   overflow: auto;
 }
+
+/* Echo Core */
+#openCore,
+#voiceState,
+#pinCore {
+  font-size: 12px;
+  gap: 7px;
+  flex-shrink: 0;
+}
+#openCore svg,
+#pinCore svg,
+#mic svg {
+  width: 19px;
+  height: 19px;
+}
+#mic {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: #ccc;
+}
+.voiceLive #mic,
+#voiceState {
+  color: #b4edcb;
+  background: #14241b;
+}
+#voiceState {
+  padding: 6px 9px;
+  border-radius: 20px;
+  margin-right: 5px;
+}
+#orb {
+  margin: 0 auto;
+  width: clamp(110px, 26vh, 206px);
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  transition: transform 0.28s;
+}
+#orb canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+#orb:hover {
+  transform: scale(1.04);
+}
+#welcome {
+  text-align: center;
+}
+#welcome p {
+  margin: 8px 0 0;
+}
+#browse {
+  margin-inline: auto;
+}
+.identity {
+  justify-content: center;
+  gap: 10px;
+}
+#heroIcon {
+  width: 25px;
+  height: 25px;
+}
+.identity h1 {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+  margin: 0;
+}
+.identity small {
+  display: none;
+}
+#coreSettings,
+#cloudReview {
+  max-height: 92vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  width: min(430px, 94%);
+  padding: 22px;
+}
+#coreSettings div {
+  margin-top: 13px;
+  font-size: 13px;
+}
+#coreSettings .coreTitle {
+  margin: 0;
+}
+#closeCore {
+  font-size: 22px;
+  color: #ccc;
+  padding: 0 6px;
+}
+#coreSettings select,
+#city,
+#sample,
+#cloudOnce {
+  padding: 7px 10px;
+  background: #1a1a1a;
+  border: 1px solid #303030;
+  max-width: 56%;
+  text-overflow: ellipsis;
+}
+#coreSettings input[type="checkbox"] {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: #a6e2bf;
+}
+#rate {
+  width: 36%;
+  padding: 0;
+}
+#coreSettings .coreNote,
+#voiceNote,
+#cloudReview p {
+  font-size: 12px;
+  color: #aaa;
+  line-height: 1.55;
+  margin-top: 6px;
+}
+#voiceNote {
+  color: #e6cfaa;
+}
+#voiceNote:empty {
+  display: none;
+}
+#coreSettings .coreFoot {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #252525;
+}
+#cloudText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow: auto;
+  background: #151515;
+  padding: 12px;
+  border-radius: 8px;
+  font: inherit;
+}
+header #active {
+  max-width: 36%;
+}
+header:has(#voiceState:not([hidden])) .build {
+  display: none;
+}
+@media (max-width: 990px) {
+  .build {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  header {
+    padding: 0 8px;
+  }
+  header:has(#voiceState:not([hidden])) #active {
+    max-width: 21%;
+  }
+  #modelLogo {
+    margin-left: 3px;
+  }
+  #openCore {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-height: 560px) {
+  #orb {
+    width: 93px;
+  }
+}
+.mini aside,
+.mini #toggle,
+.mini #delete,
+.mini .build,
+.mini #toolInfo,
+.mini .fine,
+.mini #modelLogo {
+  display: none;
+}
+.mini header {
+  height: 46px;
+  padding: 0 8px;
+}
+.mini #openCore {
+  font-size: 0;
+  gap: 0;
+}
+.mini #pinCore {
+  color: #acf0c4;
+}
+.mini #active {
+  max-width: 48%;
+}
+.mini header:has(#voiceState:not([hidden])) #active {
+  max-width: 32%;
+}
+.mini #compose,
+.mini #feed {
+  padding: 7px 0;
+  width: 93%;
+}
+.mini #miniStage #orb {
+  width: clamp(58px, 16vh, 110px);
+}
+.mini #miniStage {
+  border-bottom: 1px solid var(--line);
+}
+.mini .box {
+  padding: 10px;
+  gap: 5px;
+  align-items: center;
+}
+.mini textarea {
+  font-size: 14px;
+}
+.mini article {
+  font-size: 14px;
+  padding: 14px 0;
+}
+.mini .contextRow button {
+  font-size: 11px;
+  padding: 5px 7px;
+  gap: 5px;
+}
+.mini #toolHint {
+  margin: 4px 0;
+  font-size: 11px;
+}
+.mini #notice {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.mini #welcome p {
+  margin-top: 6px;
+}
+.mini #feed .waiting {
+  font-size: 12px;
+}
+.mini #screenLabel {
+  max-width: 65px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #orb {
+    transition: none;
+  }
+}
