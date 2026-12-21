@@ -29,6 +29,7 @@ type conversation struct {
 	Messages []message
 }
 type event struct {
+	Review      *screenReview `json:",omitempty"`
 	Verified    bool
 	Job, ChatID string
 	Percent     *float64 `json:",omitempty"`
@@ -236,6 +237,12 @@ func runTask(ctx context.Context, kind string, t task, s *storage, send func(eve
 		}
 		if len(c.Messages) == 0 {
 			return errors.New("Enter a message.")
+		}
+		if t.Screen != nil {
+			if s == nil {
+				return errors.New("Screen view unavailable.")
+			}
+			return s.desktop.see(ctx, t, send)
 		}
 		if s != nil && (t.Web || t.Agent || t.AutoRemember) {
 			handled, err := s.assist(ctx, t, send)

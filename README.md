@@ -11,9 +11,17 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Web and Agent Mode in 0.14.0
+## Web and Agent Mode in 0.15.0
 
 Both switches above the prompt start off and apply across chats until you switch them off or close Echo. The question mark shows examples and limits.
+
+### Screen
+
+Choose an installed local vision model and open the app you want to share. Click **Screen**, pick a visible window, and send one message. With Agent Mode off, ask a question such as “What does this error mean?” With Agent Mode on, try “Find Rob Run in my library.” This can take up to five reviewed actions. Echo shows the actual proposed point on a preview. Click the preview to correct the point, then approve or stop. For a field edit, check the exact field and text. The text must appear in your request.
+
+Echo checks the model's vision capability before capturing. Only the chosen window's client area is captured. Images stay in memory and go to the local Ollama endpoint, without web search, attachments, chat history or memory. Echo saves your message and the text response in chat history. Avoid private information and check every proposed action. Screen sharing expires after that task. Press Stop or Esc to cancel.
+
+The model looks again after input. Visual observations can be wrong. Echo stops if the image stays identical, the selected window disappears or the proposed point changes during review. Some apps block capture, ignore window clicks, or lack accessible text fields. Restore minimized windows and use the standard Agent Mode tools when appropriate.
 
 ### Web
 
@@ -29,7 +37,7 @@ No password, shell token or administrator access is needed. When switched on, Ec
 
 Try “In Steam, click Library then type Rob Run into Search” or “In Discord, search for project”. For other visible apps, use the process name without .exe and the control label. Echo previews the sequence for approval. Review each button, since pressing it can change data. Press Esc or Stop to cancel remaining actions.
 
-Echo uses Windows UI Automation to locate named controls, refreshes the match for each step, and stops on ambiguous or inaccessible targets. The text is set through a writable value and checked by reading it back. Search fields may be replaced. Other populated fields and password controls are skipped. The field value is the only result verified by typing. Echo does not submit a search by pressing Enter, send arbitrary keystrokes, capture screenshots or report button invocation alone as success. Some apps only expose controls when accessibility is enabled. Window contents are not sent to Ollama by this feature.
+Echo uses Windows UI Automation to locate named controls, refreshes the match for each step, and stops on ambiguous or inaccessible targets. The text is set through a writable value and checked by reading it back. Search fields may be replaced. Other populated fields and password controls are skipped. The field value is the only result verified by typing. Named app controls do not submit a search by pressing Enter, send arbitrary keystrokes, capture screenshots or report button invocation alone as success. Some apps only expose controls when accessibility is enabled. Window contents are not sent to Ollama by this feature.
 
 ### Planning
 

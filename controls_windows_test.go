@@ -34,7 +34,7 @@ using System.IO;
 using System.Windows.Forms;
 public static class EchoControlTest {
  [STAThread] public static void Main(){
-  var f = new Form { Text="Echo test window", Width=380, Height=220 };
+  var f = new Form { AutoScaleMode=AutoScaleMode.None, Text="Echo test window", Width=380, Height=220 };
   var caption = new Label {Text="Search",Left=15, Top=15,Width=70,TabIndex=0};
   var field = new TextBox { AccessibleName="Search", Left=90, Top=15, Width=220,TabIndex=1 };
   var button = new Button { Text="Check", AccessibleName="Check", Left=15, Top=60 };
@@ -86,11 +86,43 @@ public static class EchoControlTest {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
+	var picked windowRef
+	for _, w := range screenWindows() {
+		if w.PID == uint32(fixture.Process.Pid) {
+			picked = w
+			break
+		}
+	}
+	if picked.Handle == 0 {
+		t.Fatal("test window missing from screen picker")
+	}
+	before, err := snapshot(ctx, picked)
+	if err != nil {
+		t.Fatal("window capture", err)
+	}
 	const text = "Žalia + {test} & 12"
-	_, ok, err := interactWindows(ctx, interaction{App: name, Action: "type", Target: "Search", Text: text})
+	_, ok, err := scopedInteraction(ctx, interaction{App: name, Action: "type", Target: "Search", Text: text}, picked)
 	if err != nil || !ok {
 		inspect()
 		t.Fatal("type", ok, err)
+	}
+	after, err := snapshot(ctx, picked)
+	if err != nil {
+		t.Fatal("recapture", err)
+	}
+	a, _ := before.encode()
+	b, _ := after.encode()
+	if a == b {
+		t.Fatal("window image did not change after typing")
+	}
+	if err := windowClick(ctx, picked, 48, 70, after.width, after.height); err != nil {
+		t.Fatal(err)
+	}
+	if got := waitFile("result.txt"); got != text {
+		t.Errorf("visual click result %q", got)
+	}
+	if err := os.Remove(filepath.Join(dir, "result.txt")); err != nil {
+		t.Fatal(err)
 	}
 	_, verified, err := interactWindows(ctx, interaction{App: name, Action: "click", Target: "Check"})
 	if err != nil || verified {

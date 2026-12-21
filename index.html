@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     />
     <title>Echo __VERSION__</title>
     <style>
@@ -124,6 +124,25 @@
               title="Allow supported Windows actions until turned off or Echo closes"
             >
               Agent Mode<span></span>
+            </button>
+            <button
+              id="screenMode"
+              aria-pressed="false"
+              title="Choose one window for the next request"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                aria-hidden="true"
+              >
+                <rect x="2" y="4" width="20" height="13" rx="2.5" />
+                <path d="M12 17v4M7 21h10" />
+              </svg>
+              <b id="screenLabel">Screen</b>
             </button>
             <button
               id="toolInfo"
@@ -381,6 +400,39 @@
         ><button id="write" class="accent">Create file</button>
       </div>
     </dialog>
+    <dialog id="screenPicker" aria-labelledby="shareTitle">
+      <small>SCREEN · ONE REQUEST</small>
+      <h2 id="shareTitle">Choose a window</h2>
+      <p id="screenPurpose"></p>
+      <section id="windowList" aria-label="Visible windows"></section>
+      <p id="pickerNote" role="status"></p>
+      <p>
+        Keep private information out of view. Images go to your local vision
+        model. Echo saves the text conversation, not screenshots.
+      </p>
+      <div>
+        <button id="cancelWindow">Cancel</button
+        ><button id="shareOnce" class="accent" disabled>Use window</button>
+      </div>
+    </dialog>
+    <dialog id="screenReview" aria-labelledby="screenHeading">
+      <small>SCREEN · APPROVAL NEEDED</small>
+      <h2 id="screenHeading"></h2>
+      <p id="screenReason"></p>
+      <figure>
+        <img
+          id="windowImage"
+          alt="Selected window before the action"
+          draggable="false"
+        /><span id="screenMarker" hidden></span>
+      </figure>
+      <strong id="screenAction"></strong>
+      <p id="screenHint"></p>
+      <div>
+        <button id="denyScreen">Stop</button
+        ><button id="allowScreen" class="accent" disabled>Allow click</button>
+      </div>
+    </dialog>
     <dialog id="toolHelp" aria-labelledby="helpTitle">
       <h2 id="helpTitle">Web &amp; Agent Mode</h2>
       <p>
@@ -394,9 +446,17 @@
         details stay out of the search request. Use <b>/search</b> for a single
         lookup.
       </p>
+      <h3>Screen</h3>
+      <p>
+        Choose a visible window, then ask a question. Use an installed vision
+        model. Turn on Agent Mode before sending to let Echo propose up to five
+        actions inside that window. Review the marker or text for each one.
+        Close private tabs first.
+      </p>
       <h3>Agent Mode</h3>
       <p>
-        Run up to eight actions. Echo can use your local model to plan unfamiliar requests. Shutdown and additional Start menu shortcuts
+        Run up to eight actions. Echo can use your local model to plan
+        unfamiliar requests. Shutdown and additional Start menu shortcuts
         require confirmation. Press
         <b>Esc</b> during the sequence or use Stop to cancel remaining actions.
         Apps and tabs already opened stay open.
@@ -426,11 +486,11 @@
         name. Echo waits up to 90 seconds for that account to become active. If
         only avatars appear, choose the account in Steam. Echo resumes
         automatically when it verifies the name. Apple Music controls use the
-        current queue. Start a song once if needed. Review app controls once per request. Echo can press named controls
-        and fill writable fields that Windows exposes. Keep the target app
-        visible. Only a checkmark means the stated result was verified.
-        A search field can filter as you type. Echo does not send Enter
-        or submit messages automatically.
+        current queue. Start a song once if needed. Review app controls once per
+        request. Echo can press named controls and fill writable fields that
+        Windows exposes. Keep the target app visible. Only a checkmark means the
+        stated result was verified. A search field can filter as you type. Echo
+        does not send Enter or submit messages automatically.
       </p>
       <div><button id="closeHelp" class="accent">Got it</button></div>
     </dialog>

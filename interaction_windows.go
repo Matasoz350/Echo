@@ -55,6 +55,9 @@ func reviewControls(ctx context.Context, d *desktopTools, steps []desktopStep) e
 }
 
 func interactWindows(ctx context.Context, i interaction) (string, bool, error) {
+	return scopedInteraction(ctx, i, windowRef{})
+}
+func scopedInteraction(ctx context.Context, i interaction, w windowRef) (string, bool, error) {
 	if _, err := makeInteraction(i); err != nil {
 		return "", false, err
 	}
@@ -66,7 +69,7 @@ func interactWindows(ctx context.Context, i interaction) (string, bool, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", interactScript)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	cmd.Env = append(os.Environ(), "ECHO_UI_APP="+processNames(i.App), "ECHO_UI_TARGET="+i.Target, "ECHO_UI_ACTION="+i.Action, "ECHO_UI_VALUE="+i.Text)
+	cmd.Env = append(os.Environ(), fmt.Sprintf("ECHO_UI_HWND=%d", w.Handle), fmt.Sprintf("ECHO_UI_PID=%d", w.PID), "ECHO_UI_APP="+processNames(i.App), "ECHO_UI_TARGET="+i.Target, "ECHO_UI_ACTION="+i.Action, "ECHO_UI_VALUE="+i.Text)
 	out, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() != nil {

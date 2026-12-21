@@ -18,6 +18,7 @@ type modelItem struct {
 	Size                int64
 }
 type task struct {
+	Screen *windowRef
 	conversation
 	Store, Target, Digest    string
 	Prompt                   string

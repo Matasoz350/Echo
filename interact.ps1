@@ -67,6 +67,7 @@ function Get-Controls {
     $windows = $ui::RootElement.FindAll($scope::Children,$any)
     foreach ($window in $windows) {
         try {
+            if ([long]$env:ECHO_UI_HWND -ne 0 -and ($window.Current.NativeWindowHandle -ne [long]$env:ECHO_UI_HWND -or $window.Current.ProcessId -ne [long]$env:ECHO_UI_PID)) {continue}
             if ($ids -notcontains $window.Current.ProcessId -or $window.Current.IsOffscreen -or !$window.Current.IsEnabled) {continue}
             $script:windowFound = $true
             $nodes = $window.FindAll($scope::Descendants,$any)

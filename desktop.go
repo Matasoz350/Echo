@@ -21,6 +21,7 @@ type desktopStep struct {
 	Desktop              bool
 }
 type desktopTools struct {
+	screen     *screenTools
 	approveUI  func(context.Context, []desktopStep) error
 	interact   func(context.Context, interaction) (string, bool, error)
 	enabled    atomic.Bool

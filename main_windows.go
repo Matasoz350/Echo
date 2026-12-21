@@ -36,7 +36,7 @@ var memoryScript string
 //go:embed memory_rules.js
 var memoryRules string
 
-var version = "0.14.0"
+var version = "0.15.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -144,6 +144,9 @@ func main() {
 		w.Dispatch(func() { w.Eval("window.receive(" + string(b) + ")") })
 	}
 	stores.desktop = windowsDesktop(folder)
+	stores.desktop.screen = windowsScreen()
+	bind("listScreenWindows", screenWindows)
+	bind("screenDecision", stores.desktop.screen.gate.resolve)
 	background := &jobs{run: stores.run, send: send}
 	bind("enableDesktop", func(on bool) {
 		stores.desktop.enabled.Store(on)
