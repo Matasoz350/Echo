@@ -145,7 +145,7 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 			if id, gameErr := resolveGame(ctx, steamRoots(), s.Name); gameErr == nil && ctx.Err() == nil {
 				return registeredOpen("steam://rungameid/" + id)
 			}
-			return errors.New("No matching Start menu shortcut or installed Steam title was found.")
+			return openPackaged(ctx, d, s.Name)
 		}
 		if err := confirmAction(ctx, d, "Open this Windows Start menu shortcut?\n\n"+path); err != nil {
 			return err
@@ -157,6 +157,7 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 
 func windowsDesktop(workspace string) *desktopTools {
 	d := &desktopTools{visible: visibleApp, gameStatus: steamStatus, pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
+	d.files = windowsFiles
 	d.interact = interactWindows
 	d.approveUI = func(ctx context.Context, steps []desktopStep) error { return reviewControls(ctx, d, steps) }
 	d.execute = func(ctx context.Context, s desktopStep) error {
@@ -237,7 +238,11 @@ func visibleApp(ctx context.Context, name string) bool {
 	if strings.EqualFold(name, "paint") {
 		names = append(names, "mspaint")
 	}
-	timer := time.NewTimer(2600 * time.Millisecond)
+	timeout := 2600 * time.Millisecond
+	if strings.EqualFold(name, "apple music") {
+		timeout = 12 * time.Second
+	}
+	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	for {
 		for _, w := range screenWindows() {

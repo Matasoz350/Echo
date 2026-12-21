@@ -14,14 +14,13 @@ if ($action -eq 'music') {
     }
     $sessions = Wait-EchoOperation ($manager::RequestAsync()) $manager
     function Find-EchoMusic {
-        $sessions.GetSessions() | Where-Object { $_.SourceAppUserModelId -like 'AppleInc.AppleMusic_*' } | Select-Object -First 1
+        $sessions.GetSessions() | Where-Object { $_.SourceAppUserModelId -like 'AppleInc.AppleMusic*!*' } | Select-Object -First 1
     }
     $music = Find-EchoMusic
-    if (!$music -or $target -eq 'open') {
-        $app = Get-StartApps | Where-Object { $_.AppID -match '^AppleInc\.AppleMusic_[a-z0-9]+![a-z0-9.]+$' } | Select-Object -First 1
+    if (!$music) {
+        $app = Get-StartApps | Where-Object { $_.AppID -match '^AppleInc\.AppleMusic(?:Win)?_[a-z0-9]+![a-z0-9._-]+$' } | Select-Object -First 1
         if (!$app) { exit 3 }
         Start-Process explorer.exe -ArgumentList ('shell:AppsFolder\' + $app.AppID)
-        if ($target -eq 'open') { exit 0 }
         for ($i=0; $i -lt 24 -and !$music; $i++) {
             Start-Sleep -Milliseconds 400
             $music = Find-EchoMusic

@@ -39,7 +39,7 @@ var memoryRules string
 //go:embed core.js
 var coreScript string
 
-var version = "0.18.0"
+var version = "0.19.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -151,6 +151,7 @@ func main() {
 	bind("voiceCommand", voice.start)
 	bind("listMicrophones", microphones)
 	bind("hasWhisper", hasWhisper)
+	bind("hasSpeakers", hasSpeakers)
 	bind("readLastModel", stores.lastModel)
 	bind("saveLastModel", stores.rememberModel)
 	bind("floatCore", floatWindow(w))

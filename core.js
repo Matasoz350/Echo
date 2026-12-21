@@ -23,7 +23,10 @@ const core = (() => {
     session = null,
     transcript = null,
     mini = false,
-    changing = false;
+    changing = false,
+    inVoice = false,
+    muted = false,
+    silence = 0;
   const options = () =>
     Object.fromEntries(fields.map((k) => [k, $("#" + k).value]));
   const ready = () =>
@@ -46,9 +49,36 @@ const core = (() => {
       : "Test speech shows the words here without sending a message.";
   };
   engine.onchange = showEngine;
-  const loaded = readCore()
-    .then((raw) => {
+  const voiceNames = [
+    "Default · US",
+    "Bella · US",
+    "Nicole · US",
+    "Sarah · US",
+    "Sky · US",
+    "Adam · US",
+    "Michael · US",
+    "Emma · UK",
+    "Isabella · UK",
+    "George · UK",
+    "Lewis · UK",
+  ];
+  const speakers = hasSpeakers()
+    .then((available) => {
+      if (!available) return false;
+      const group = add($("#speaker"), "optgroup");
+      group.label = "Kokoro · English";
+      voiceNames.forEach((v, i) => {
+        add(group, "option", v).value = "kokoro:" + i;
+      });
+      return true;
+    })
+    .catch(() => false);
+  const loaded = Promise.all([readCore(), speakers])
+    .then(([raw, available]) => {
       const data = JSON.parse(raw || "{}");
+      if (available && !Object.hasOwn(data, "speaker"))
+        data.speaker = "kokoro:1";
+      if (!available && data.speaker?.startsWith("kokoro:")) data.speaker = "";
       if (!data.engine && data.language && !/^en-/i.test(data.language))
         engine.value = "windows";
       for (const k of fields) {
@@ -144,7 +174,86 @@ const core = (() => {
     note.textContent = "Starting microphone…";
     run("preview");
   };
+  function phase() {
+    if (!inVoice) return;
+    const active = session?.mode;
+    const speaking = active === "stream" || active === "speak";
+    const text = speaking
+      ? session.playing
+        ? "Speaking"
+        : "Preparing voice"
+      : reply
+        ? "Thinking"
+        : muted
+          ? "Microphone muted"
+          : session?.decoder
+            ? "Transcribing"
+            : session?.listening
+              ? "Listening"
+              : active
+                ? "Starting mic"
+                : "Ready";
+    $("#voicePhase").textContent = text;
+    $("#voicePause").setAttribute("aria-pressed", String(muted));
+    $("#voicePause").title = muted ? "Resume listening" : "Mute microphone";
+    $("#voicePause").setAttribute("aria-label", $("#voicePause").title);
+    $("#voiceSkip").disabled = !speaking && !reply;
+    $("#voiceWeb").setAttribute("aria-checked", String(enabled(webSwitch)));
+    $("#voiceAgent").setAttribute("aria-checked", String(enabled(agentSwitch)));
+    $("#voiceHelp").textContent = muted
+      ? "Tap the microphone to resume"
+      : enabled(agentSwitch) || enabled(webSwitch)
+        ? "Voice requests use the enabled tools automatically."
+        : "Speak naturally, then pause. Echo listens again after replying.";
+    document.body.dataset.phase = text;
+  }
+  function line(text) {
+    if (!inVoice) return;
+    $("#voiceLine").textContent =
+      text.length > 146 ? "…" + text.slice(-143) : text;
+  }
+  function leaveVoice() {
+    inVoice = false;
+    if (reply) reply.muted = true;
+    pause();
+    muted = false;
+    document.body.classList.remove("inVoice");
+    $("#conversation").hidden = true;
+    $("#voiceLine").textContent = "";
+    sync();
+    bottom();
+    input.focus();
+  }
+  function mute() {
+    muted = !muted;
+    if (muted && session?.mode === "listen") pause();
+    if (!muted) {
+      warn("");
+      silence = 0;
+      resume();
+    }
+    phase();
+  }
+  function interrupt() {
+    if (reply) stopReply();
+    pause();
+    if (!reply) resume();
+    phase();
+  }
+  $("#voiceEnd").onclick = $("#toChat").onclick = leaveVoice;
+  $("#voicePrefs").onclick = () => $("#openCore").click();
+  $("#voicePause").onclick = mute;
+  $("#voiceSkip").onclick = interrupt;
+  $("#voiceWeb").onclick = () => {
+    webSwitch.click();
+    phase();
+  };
+  $("#voiceAgent").onclick = async () => {
+    await agentSwitch.onclick();
+    phase();
+  };
   function display(label = "") {
+    phase();
     const preview = session?.mode === "preview";
     testWords.textContent = preview ? "Stop test" : "Test speech";
     testWords.setAttribute("aria-pressed", String(preview));
@@ -195,10 +304,11 @@ const core = (() => {
   let resumeTimer;
   function resume() {
     clearTimeout(resumeTimer);
-    if (!wake.checked || session || !idle()) return;
+    const enabled = () => (inVoice ? !muted : wake.checked);
+    if (!enabled() || session || !idle()) return;
     resumeTimer = setTimeout(() => {
-      if (wake.checked && !session && idle()) run("wake");
-    }, 350);
+      if (enabled() && !session && idle()) run(inVoice ? "listen" : "wake");
+    }, 550);
   }
   function run(mode, text = "") {
     clearTimeout(resumeTimer);
@@ -235,7 +345,14 @@ const core = (() => {
           picker.options[0].textContent = "Windows default · " + Text;
         state.title = "Stop voice · " + Text;
         return;
+      case "amplitude":
+        session.energy = Number(Text) / 100;
+        return;
+      case "voiceFallback":
+        warn(Text);
+        return;
       case "level":
+        session.energy = Number(Text) / 55;
         session.peak = Math.max(session.peak || 0, Number(Text));
         if (session.mode === "preview") meter.value = Number(Text);
         if (session.listening)
@@ -261,6 +378,7 @@ const core = (() => {
         return;
       case "listening":
         session.listening = true;
+        session.energy = 0;
         session.peak = 0;
         if (session.mode === "preview")
           note.textContent = "Listening… Say a short phrase, then pause.";
@@ -277,12 +395,29 @@ const core = (() => {
         display("Transcribing");
         return;
       case "speaking":
+        session.playing = true;
         display("Speaking");
         return;
       case "error":
         if (session.mode === "meter" || session.mode === "preview") {
           pause();
           note.textContent = Text;
+          return;
+        }
+        if (inVoice && session.mode === "stream" && !panel.open) {
+          pause();
+          line(Text);
+          resume();
+          return;
+        }
+        if (inVoice && session.mode === "listen" && !panel.open) {
+          pause();
+          silence++;
+          const quiet = /No microphone signal|Too little speech/.test(Text);
+          if (!quiet || silence >= 2) muted = true;
+          line(quiet && silence < 2 ? "Listening again…" : Text);
+          phase();
+          resume();
           return;
         }
         stop();
@@ -337,36 +472,49 @@ const core = (() => {
       warn("Wake listening stopped. Check Windows speech settings.");
       return;
     }
-    if ((done.mode === "listen" || done.missed) && !done.words) warn(missed());
+    if ((done.mode === "listen" || done.missed) && !done.words) {
+      if (inVoice) {
+        line(missed());
+        if (++silence >= 2) muted = true;
+        phase();
+      } else warn(missed());
+    }
     if (
       done.words &&
       done.owner === chat.ID &&
       done.model === chat.Model &&
       idle()
     ) {
+      silence = 0;
+      if (inVoice && done.uncertain) {
+        line("I heard “" + done.words + "”. Please repeat that.");
+        resume();
+        return;
+      }
       input.value = done.words;
       transcript = { owner: chat.ID, text: done.words };
-      if (
-        done.uncertain ||
-        enabled(webSwitch) ||
-        enabled(agentSwitch) ||
-        sharedWindow ||
-        attachments.has(chat.ID) ||
-        /^\/search\b/i.test(done.words)
-      ) {
+      if (done.uncertain || sharedWindow || attachments.has(chat.ID)) {
+        if (inVoice) leaveVoice();
         warn(
           done.uncertain
             ? "I may have misheard you. Edit the text or press Send."
-            : "Check the transcript, then press Send to use your tools.",
+            : "A file or window is attached. Check the message before sharing it.",
         );
         input.focus();
-      } else send("voice");
+      } else {
+        line(done.words);
+        send("voice");
+      }
     }
     resume();
   }
   function talk() {
-    if (session?.mode === "meter") return stopMeter();
-    if (session) return stop();
+    if (inVoice) {
+      if (reply || session?.mode === "stream") interrupt();
+      else mute();
+      return;
+    }
+    pause();
     if (!ready()) {
       warn("Choose a local model and finish the current reply first.");
       return;
@@ -376,7 +524,22 @@ const core = (() => {
       input.focus();
       return;
     }
+    if (sharedWindow || attachments.has(chat.ID)) {
+      warn(
+        "Voice dictation will stay in chat while a file or screen is attached.",
+      );
+      run("listen");
+      return;
+    }
     warn("");
+    inVoice = true;
+    muted = false;
+    silence = 0;
+    document.body.classList.add("inVoice");
+    $("#conversation").hidden = false;
+    $("#voiceModel").textContent = friendlyModel(chat.Model);
+    line("What would you like to do?");
+    sync();
     run("listen");
   }
   function shouldRead(r) {
@@ -407,6 +570,7 @@ const core = (() => {
       .trim();
   }
   function stream(r, final = false) {
+    line(r.text);
     if (!shouldRead(r) || (!final && (r.actions || r.screen || r.cloud)))
       return;
     const start = r.readAt || 0;
@@ -431,6 +595,8 @@ const core = (() => {
     } else segment("part", chunk);
   }
   function finish(r, kind, here) {
+    if (kind === "failed" && here)
+      line($("#notice").textContent || r.text || "Request failed. Check chat.");
     if (kind === "failed" && here && r.agent && !r.screen && !library) {
       const b = add($("#notice"), "button", "Choose a window…");
       b.onclick = () => {
@@ -451,7 +617,9 @@ const core = (() => {
     $("#pinCore").hidden = library;
     const docked = mini && !!chat.Messages.length;
     stage.hidden = !docked;
-    const slot = docked ? stage : $("#welcome");
+    $("#talkPage").hidden = library;
+    $("#talkPage").disabled = !ready();
+    const slot = inVoice ? $("#orbDock") : docked ? stage : $("#welcome");
     if (orb.parentElement !== slot) slot.prepend(orb);
     if (
       session &&
@@ -462,6 +630,7 @@ const core = (() => {
         !online)
     )
       pause();
+    phase();
     mic.disabled = !!reply;
     document.body.classList.toggle("coreBusy", !!reply);
     resume();
@@ -501,6 +670,7 @@ const core = (() => {
       "Type a question in the chat box first. Remove any screen or file.";
     $("#voiceNote").textContent = "";
     panel.showModal();
+    panel.scrollTop = 0;
     run("voices");
     loaded.then(refreshInputs);
   };
@@ -512,7 +682,7 @@ const core = (() => {
   };
   $("#sample").onclick = () => {
     if (session?.mode === "speak") return pause();
-    run("speak", "Hello, I’m Echo. What would you like to do?");
+    run("speak", "Hello, I’m Echo. What would you like to do today?");
   };
   $("#cloudOnce").onclick = () => {
     if (
@@ -547,13 +717,19 @@ const core = (() => {
     resume();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && session && !$("dialog[open]")) stop();
+    if (e.key === "Escape" && !$("dialog[open]")) {
+      if (inVoice) {
+        if (reply || session?.mode === "stream") interrupt();
+        else leaveVoice();
+      } else if (session) stop();
+    }
   });
   document.addEventListener("close", resume, true);
   $("#active").addEventListener("change", sync);
   state.onclick = stop;
-  mic.onclick = orb.onclick = talk;
+  $("#talkPage").onclick = mic.onclick = orb.onclick = talk;
   return {
+    energy: () => Math.min(1, session?.energy || 0),
     pause,
     receive,
     stream,
@@ -584,47 +760,84 @@ const core = (() => {
   let frame = 0,
     last = -100,
     visible = false;
+  let energy = 0,
+    spin = 0;
   function draw(now) {
     frame = 0;
     if (!visible || document.hidden) return;
     if (!reduce.matches) frame = requestAnimationFrame(draw);
-    if (now - last < 48 && !reduce.matches) return;
+    const big = document.body.classList.contains("inVoice");
+    if (now - last < (big ? 25 : 50) && !reduce.matches) return;
+    const dt = Math.max(0, Math.min(60, now - last));
     last = now;
-    const live = document.body.classList.contains("voiceLive"),
-      busy = document.body.classList.contains("coreBusy");
-    const t = reduce.matches
-      ? 0
-      : now * (live ? 0.0023 : busy ? 0.0014 : 0.00048);
-    const size = Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 3));
+    const phase = document.body.dataset.phase;
+    const speaking = big && phase === "Speaking",
+      listening = big && phase === "Listening";
+    const thinking =
+      big && ["Thinking", "Preparing voice", "Transcribing"].includes(phase);
+    const live =
+      listening ||
+      speaking ||
+      (!big && document.body.classList.contains("voiceLive"));
+    const target = live ? core.energy() : 0;
+    energy += (target - energy) * (target > energy ? 0.5 : 0.2);
+    spin +=
+      dt *
+      (thinking ? 0.0022 : speaking ? 0.0017 : listening ? 0.00095 : 0.00045);
+    const t = reduce.matches ? 0 : spin;
+    const size = Math.round(
+      canvas.clientWidth * Math.min(devicePixelRatio, 2.5),
+    );
     if (!size) return;
     if (canvas.width !== size) canvas.width = canvas.height = size;
-    ctx.setTransform(size / 200, 0, 0, size / 200, size / 2, size / 2);
-    ctx.clearRect(-100, -100, 200, 200);
-    const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 98);
-    glow.addColorStop(0, live ? "#6cf7ae24" : "#ffffff06");
-    glow.addColorStop(0.7, live ? "#6cf7ae44" : "#ffffff14");
+    ctx.setTransform(size / 240, 0, 0, size / 240, size / 2, size / 2);
+    ctx.clearRect(-120, -120, 240, 240);
+    const pulse = reduce.matches ? 0 : energy;
+    const breathe = Math.sin(t * 2.7) * (speaking ? 3 : 2);
+    const r0 = (big ? 77 : 86) + breathe + pulse * 10;
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 117);
+    const mint = live && !speaking;
+    glow.addColorStop(0, mint ? "#88ffbd0b" : "#ffffff06");
+    glow.addColorStop(0.61, mint ? "#79efaa2d" : "#eefafc1a");
     glow.addColorStop(1, "#ffffff00");
     ctx.fillStyle = glow;
-    ctx.fillRect(-100, -100, 200, 200);
-    ctx.fillStyle = live ? "#aaffcc" : "#fafafa";
-    for (let i = 1; i < 44; i++) {
-      const lat = (i * Math.PI) / 44,
+    ctx.fillRect(-120, -120, 240, 240);
+    if (big && live && !reduce.matches) {
+      for (let j = 0; j < 3; j++) {
+        const q = (t * 0.35 + j / 3) % 1;
+        ctx.strokeStyle = mint ? "#8effc2" : "#fff";
+        ctx.globalAlpha = (1 - q) * (0.08 + pulse * 0.15);
+        ctx.lineWidth = 0.32;
+        ctx.beginPath();
+        ctx.arc(0, 0, r0 + q * 29, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    const rows = big ? 58 : 42;
+    ctx.fillStyle = mint ? "#baffd7" : "#f4fcff";
+    for (let i = 1; i < rows; i++) {
+      const lat = (i * Math.PI) / rows,
         sl = Math.sin(lat),
         cl = Math.cos(lat),
-        n = Math.ceil(108 * sl);
+        n = Math.ceil((big ? 156 : 106) * sl);
       for (let j = 0; j < n; j++) {
-        const a = (2 * Math.PI * j) / n + t * 0.33;
+        const a = (2 * Math.PI * j) / n + t * 0.34;
         const wave =
           Math.sin(4 * a + 5 * lat + t * 2) + Math.cos(3 * a - 8 * lat + t);
-        const r = 73 + (live ? 5 : 3.3) * sl * wave;
+        const ripple = Math.sin(17 * lat - 5 * t + 1.6 * Math.cos(3 * a + t));
+        const r =
+          r0 +
+          sl *
+            ((speaking ? 5 : 3.4) * wave +
+              (pulse * 7 + (thinking ? 3 : 1.2)) * ripple);
         const x = r * sl * Math.cos(a),
           z = r * sl * Math.sin(a),
           y = r * cl;
         const d = z * 0.94 - y * 0.342,
-          s = 0.72 + (d + 80) * 0.005;
+          s = (big ? 0.54 : 0.8) + (d + 100) * (big ? 0.003 : 0.0044);
         ctx.globalAlpha = Math.max(
           0.08,
-          Math.min(1, 0.45 + d * 0.005 + wave * 0.09),
+          Math.min(1, 0.52 + d * 0.005 + wave * 0.09 + pulse * 0.22),
         );
         ctx.fillRect(
           x * 0.94 - (y * 0.94 + z * 0.342) * 0.342,

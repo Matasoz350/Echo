@@ -28,7 +28,7 @@ func processNames(app string) string {
 	case "paint":
 		return "mspaint"
 	case "apple music":
-		return "applemusic"
+		return "applemusic,applemusicwin"
 	case "discord":
 		return "discord,discordptb,discordcanary"
 	case "google chrome":

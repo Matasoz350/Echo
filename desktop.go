@@ -22,6 +22,7 @@ type desktopStep struct {
 }
 type desktopTools struct {
 	screen     *screenTools
+	files      func(context.Context, *desktopTools, shellRequest) (string, error)
 	approveUI  func(context.Context, []desktopStep) error
 	interact   func(context.Context, interaction) (string, bool, error)
 	enabled    atomic.Bool
@@ -245,15 +246,21 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 		if verified {
 			label += " · active profile verified"
 		}
-		if d.visible != nil && (s.ID == "notepad" || s.ID == "paint" || s.ID == "calculator" || s.ID == "steam" || s.ID == "shortcut") {
+		if d.visible != nil && (s.ID == "notepad" || s.ID == "paint" || s.ID == "calculator" || s.ID == "steam" || s.ID == "shortcut" || s.ID == "music" && s.Name == "open") {
 			name := s.ID
 			if s.ID == "shortcut" {
 				name = s.Name
+			}
+			if s.ID == "music" {
+				name = "apple music"
 			}
 			if d.visible(ctx, name) {
 				label += " · window visible"
 				verified = true
 			} else {
+				if s.ID == "music" {
+					return errors.New("I requested Apple Music, but no visible Apple Music window appeared within 12 seconds. Check Start or the taskbar.")
+				}
 				label += " · window not confirmed"
 			}
 			if ctx.Err() != nil {

@@ -1845,3 +1845,203 @@ header:has(#voiceState:not([hidden])) .build {
     flex-basis: 100%;
   }
 }
+
+/* Dedicated hands-free page */
+#talkPage {
+  border: 1px solid #333;
+  background: #121212;
+  gap: 7px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+#talkPage:hover {
+  background: #242424;
+}
+#talkPage svg {
+  width: 17px;
+  height: 17px;
+}
+.inVoice aside,
+.inVoice header,
+.inVoice #chat,
+.inVoice #background {
+  display: none !important;
+}
+#conversation {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  text-align: center;
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    #101312 0,
+    #060706 38%,
+    #000 73%
+  );
+}
+.voiceTop {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 2fr) 1fr;
+  align-items: center;
+  margin: 14px 22px 0;
+}
+#toChat {
+  justify-self: start;
+  gap: 5px;
+  color: #ddd;
+}
+#voicePrefs {
+  justify-self: end;
+}
+#conversation svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#voiceModel {
+  font-weight: 550;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c1c5c3;
+}
+#orbDock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  container-type: size;
+}
+#orbDock #orb {
+  width: min(95cqh, 88vw, 495px);
+  background: none;
+  cursor: pointer;
+}
+.voiceCaption {
+  align-self: start;
+  margin: 0 auto;
+  width: min(560px, 84%);
+  height: 117px;
+}
+#voicePhase {
+  font-size: clamp(20px, 3vw, 26px);
+  font-weight: 550;
+  letter-spacing: -0.7px;
+}
+#voiceLine {
+  color: #a5aaa7;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.voiceBottom {
+  padding: 10px 0 24px;
+}
+.voiceActions,
+.voiceModes {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.voiceModes {
+  gap: 7px;
+  margin-bottom: 16px;
+}
+.voiceModes button {
+  background: #111;
+  border: 1px solid #323232;
+  border-radius: 20px;
+  padding: 5px 13px;
+  font-size: 12px;
+  color: #aaa;
+  gap: 7px;
+}
+.voiceModes button:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: #555;
+  border-radius: 50%;
+}
+.voiceModes button[aria-checked="true"] {
+  color: #eee;
+}
+.voiceModes button[aria-checked="true"]:before {
+  background: #83e5ab;
+}
+.voiceActions button {
+  height: 51px;
+  width: 51px;
+  border-radius: 50%;
+  background: #151515;
+  border: 1px solid #323232;
+  color: white;
+}
+.voiceActions button:hover {
+  background: #303030;
+}
+#voicePause[aria-pressed="false"] .slash {
+  display: none;
+}
+#voicePause[aria-pressed="false"] {
+  background: #fafafa;
+  color: #111;
+}
+#voiceSkip:disabled {
+  opacity: 0.42;
+}
+#voiceEnd {
+  background: #341819;
+  color: #ffbbb7;
+  border-color: #502726;
+}
+#voiceHelp {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #999;
+  margin: 14px auto 0;
+  width: 90%;
+}
+@media (max-height: 600px), (max-width: 530px) {
+  .voiceTop {
+    margin: 6px 6px 0;
+  }
+  .voiceActions button {
+    height: 42px;
+    width: 42px;
+  }
+  .voiceCaption {
+    height: 75px;
+  }
+  #voiceLine {
+    font-size: 13px;
+    -webkit-line-clamp: 2;
+    margin-top: 3px;
+  }
+  .voiceBottom {
+    padding: 5px 0 8px;
+  }
+  .voiceModes {
+    margin-bottom: 8px;
+  }
+  #voiceHelp {
+    display: none;
+  }
+  #talkPage {
+    font-size: 0;
+    gap: 0;
+    padding: 7px;
+  }
+}

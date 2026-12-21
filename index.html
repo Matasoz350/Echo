@@ -88,7 +88,7 @@
           title="Stop voice"
           aria-live="polite"
         ></button>
-        <button id="openCore" title="Voice, preferences and cloud">
+        <button id="talkPage" title="Start a voice conversation">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -96,7 +96,24 @@
             stroke-width="1.8"
             stroke-linecap="round"
           >
-            <path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4" />
+            <path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4" /></svg
+          >Voice
+        </button>
+        <button
+          id="openCore"
+          title="Echo Core settings"
+          aria-label="Echo Core settings"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11" />
+            <circle cx="11" cy="6" r="2" />
+            <circle cx="17" cy="12" r="2" />
+            <circle cx="8" cy="18" r="2" />
           </svg>
           Echo Core
         </button>
@@ -130,6 +147,84 @@
         <span class="build">ECHO / __VERSION__</span>
       </header>
       <div id="notice" hidden role="alert"></div>
+      <section id="conversation" aria-label="Voice conversation" hidden>
+        <div class="voiceTop">
+          <button id="toChat">
+            <svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7" /></svg>Chat
+          </button>
+          <span id="voiceModel"></span>
+          <button
+            id="voicePrefs"
+            title="Voice settings"
+            aria-label="Voice settings"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h6m4 0h8M3 12h12m4 0h2M3 18h3m4 0h11" />
+              <circle cx="11" cy="6" r="2" />
+              <circle cx="17" cy="12" r="2" />
+              <circle cx="8" cy="18" r="2" />
+            </svg>
+          </button>
+        </div>
+        <div id="orbDock"></div>
+        <div class="voiceCaption">
+          <span id="voicePhase" role="status">Listening</span>
+          <p id="voiceLine"></p>
+        </div>
+        <div class="voiceBottom">
+          <div class="voiceModes">
+            <button
+              id="voiceWeb"
+              role="switch"
+              aria-checked="false"
+              title="Send clear voice queries to web search"
+            >
+              Web
+            </button>
+            <button
+              id="voiceAgent"
+              role="switch"
+              aria-checked="false"
+              title="Run supported Windows actions from clear voice requests"
+            >
+              Agent Mode
+            </button>
+          </div>
+          <div class="voiceActions">
+            <button id="voicePause" title="Mute mic">
+              <svg viewBox="0 0 24 24">
+                <rect x="8" y="2" width="8" height="13" rx="4" />
+                <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" />
+                <path class="slash" d="M3 3l18 18" />
+              </svg>
+            </button>
+            <button
+              id="voiceSkip"
+              title="Interrupt reply"
+              aria-label="Interrupt reply"
+            >
+              <svg viewBox="0 0 24 24">
+                <rect
+                  x="6"
+                  y="6"
+                  width="12"
+                  height="12"
+                  rx="2"
+                  fill="currentColor"
+                />
+              </svg>
+            </button>
+            <button
+              id="voiceEnd"
+              title="End voice and return to chat"
+              aria-label="End voice and return to chat"
+            >
+              <svg viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19" /></svg>
+            </button>
+          </div>
+          <p id="voiceHelp"></p>
+        </div>
+      </section>
       <section id="chat">
         <div id="miniStage" hidden></div>
         <div id="feed" hidden></div>
@@ -522,6 +617,12 @@
         <li>In Discord, search for “project”</li>
         <li>Open Twitch and go to @example</li>
         <li>Open YouTube and search for piano lessons</li>
+        <li>Open Apple Music</li>
+        <li>List installed apps</li>
+        <li>List my Downloads</li>
+        <li>Find notes in Documents</li>
+        <li>Summarize notes.txt in Documents</li>
+        <li>Open folder D:\Projects</li>
         <li>Open Discord, Calculator and Notepad</li>
         <li>Play Rob Run</li>
         <li>Open Steam, select Example account and launch My Game</li>
@@ -535,18 +636,20 @@
         <li>Open my Downloads folder and move the cursor to the center</li>
       </ul>
       <p>
-        A writing request can save a new .txt file to the Desktop or the Echo
-        workspace. Browser requests use your default browser. You can also name
-        a public site such as example.org. Echo can open File Explorer, Desktop,
-        Documents, Downloads and the Echo workspace. Use the exact Steam display
-        name. Echo waits up to 90 seconds for that account to become active. If
-        only avatars appear, choose the account in Steam. Echo resumes
-        automatically when it verifies the name. Apple Music controls use the
-        current queue. Start a song once if needed. Review app controls once per
-        request. Echo can press named controls and fill writable fields that
-        Windows exposes. Keep the target app visible. Only a checkmark means the
-        stated result was verified. A search field can filter as you type. Echo
-        does not send Enter or submit messages automatically.
+        Echo asks before reading local files or listing folders. File results
+        can appear in chat and be read aloud. A writing request can save a new
+        .txt file to the Desktop or the Echo workspace. Browser requests use
+        your default browser. You can also name a public site such as
+        example.org. Echo can open File Explorer, Desktop, Documents, Downloads
+        and the Echo workspace. Use the exact Steam display name. Echo waits up
+        to 90 seconds for that account to become active. If only avatars appear,
+        choose the account in Steam. Echo resumes automatically when it verifies
+        the name. Apple Music controls use the current queue. Start a song once
+        if needed. Review app controls once per request. Echo can press named
+        controls and fill writable fields that Windows exposes. Keep the target
+        app visible. Only a checkmark means the stated result was verified. A
+        search field can filter as you type. Echo does not send Enter or submit
+        messages automatically.
       </p>
       <div><button id="closeHelp" class="accent">Got it</button></div>
     </dialog>
@@ -619,7 +722,8 @@
       </div>
       <p class="coreNote">
         For this session only. Say “Hey Echo”, pause until Listening, then ask a
-        question. Web and desktop requests wait for you to press Send.
+        question. Clear requests send automatically, including Web and Agent
+        Mode when enabled. Use in a private space.
       </p>
       <div>
         <label for="speakMode">Read replies aloud</label
@@ -630,7 +734,7 @@
         </select>
       </div>
       <div>
-        <label for="speaker">Windows voice</label
+        <label for="speaker">Reply voice</label
         ><select id="speaker">
           <option value="">System default</option>
         </select>

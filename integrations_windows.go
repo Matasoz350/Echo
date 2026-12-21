@@ -86,6 +86,9 @@ func integrated(ctx context.Context, d *desktopTools, s desktopStep) error {
 	case "game":
 		return steamGame(ctx, s.Name, s.Profile)
 	case "music":
+		if s.Name == "open" {
+			return openPackaged(ctx, d, "Apple Music")
+		}
 		if err := control(ctx, s); err != nil {
 			if e, ok := err.(*exec.ExitError); ok && e.ExitCode() == 3 {
 				return errors.New("Apple Music for Windows was not found.")

@@ -1250,7 +1250,7 @@ async function withContext(c) {
     /\b(?:can you|agent|capabilities|tools|computer|screen|windows|access)\b/i.test(
       c.Prompt,
     )
-      ? " Echo can look up questions via Web or /search. Agent Mode handles up to eight supported actions including launching apps and Steam games, choosing a Steam profile, opening sites, controlling music, confirmed shutdown, writing Notepad drafts, and reviewed clicks and field edits. Screen shares one selected window for a single task. No shell access or arbitrary file browsing. Explain any missing actions honestly."
+      ? " Echo can look up questions via Web or /search. Agent Mode handles up to eight supported actions including launching apps and Steam games, choosing a Steam profile, opening sites, controlling music, confirmed shutdown, writing Notepad drafts, and reviewed clicks and field edits. Screen shares one selected window for a single task. Agent Mode uses Windows Shell to open installed apps. Try List installed apps, List Downloads, Find notes in Documents, or Read and Summarize with a local text file path. File access is reviewed. No arbitrary command execution. Explain any missing actions honestly."
       : "") +
     "\nPC specs: " +
     pc +
