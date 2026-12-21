@@ -195,7 +195,10 @@ func windowClick(ctx context.Context, w windowRef, x, y, width, height int) erro
 	pt := screenPoint{int32(x), int32(y)}
 	pack := func() uintptr { return uintptr(uint16(pt.X)) | uintptr(uint16(pt.Y))<<16 }
 	for i := 0; i < 10; i++ {
-		child, _, _ := user32.NewProc("ChildWindowFromPointEx").Call(h, pack(), 7)
+		// POINT is two 32-bit LONGs passed by value on x64. Only the
+		// mouse messages below use the two 16-bit halves of LPARAM.
+		point := uintptr(uint32(pt.X)) | uintptr(uint32(pt.Y))<<32
+		child, _, _ := user32.NewProc("ChildWindowFromPointEx").Call(h, point, 7)
 		if child == 0 || child == h {
 			break
 		}
