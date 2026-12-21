@@ -87,10 +87,16 @@ public static class EchoControlTest {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	var picked windowRef
-	for _, w := range screenWindows() {
-		if w.PID == uint32(fixture.Process.Pid) {
-			picked = w
-			break
+	// The Shown event can arrive before EnumWindows exposes the fixture.
+	for attempt := 0; attempt < 50 && picked.Handle == 0; attempt++ {
+		for _, w := range screenWindows() {
+			if w.PID == uint32(fixture.Process.Pid) {
+				picked = w
+				break
+			}
+		}
+		if picked.Handle == 0 {
+			time.Sleep(100 * time.Millisecond)
 		}
 	}
 	if picked.Handle == 0 {

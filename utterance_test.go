@@ -87,3 +87,22 @@ func TestLocalVoiceCorpus(t *testing.T) {
 		}
 	}
 }
+
+func TestBackgroundBeforeSpeech(t *testing.T) {
+	// A steady input above the quiet-speech floor must not end the recording
+	// while the user is still waiting to speak.
+	pcm := make([]byte, sampleRate*2*10)
+	for i := 0; i < len(pcm); i += 2 {
+		binary.LittleEndian.PutUint16(pcm[i:], uint16(160+i%9))
+	}
+	if _, err := feedClip(pcm).audio(); err == nil {
+		t.Fatal("background triggered recognition")
+	}
+	for i := sampleRate * 6; i < sampleRate*7; i += 2 {
+		binary.LittleEndian.PutUint16(pcm[i:], uint16(1200))
+	}
+	u := feedClip(pcm)
+	if _, err := u.audio(); err != nil || u.first < 150 || u.last != 175 {
+		t.Fatal("missed delayed phrase", u.first, u.last, err)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -42,16 +43,31 @@ func (u *utterance) Write(b []byte) (int, error) {
 		}
 		rms := math.Sqrt(energy / frameSamples)
 		u.floor[u.frames%len(u.floor)] = rms
-		noise := u.floor[0]
-		for _, n := range u.floor {
-			noise = min(noise, n)
-		}
 		u.frames++
-		// A low floor picks up quiet speech. Adapt to steady fan noise.
-		if rms > max(65, min(1300, noise*2.35)) {
-			if u.active == 0 {
-				u.first = u.frames
+		// Only measured frames count toward the ambient floor. Revisit the
+		// leading frames so a word spoken before the first pause is retained.
+		n := min(u.frames, len(u.floor))
+		noise := u.floor[0]
+		for _, v := range u.floor[:n] {
+			noise = min(noise, v)
+		}
+		threshold := max(65, noise*2.35)
+		if u.active == 0 {
+			hits, first, last := 0, 0, 0
+			for i := u.frames - n; i < u.frames; i++ {
+				if u.floor[i%len(u.floor)] <= threshold {
+					continue
+				}
+				if hits == 0 {
+					first = i + 1
+				}
+				hits++
+				last = i + 1
 			}
+			if hits >= 4 {
+				u.first, u.last, u.active = first, last, hits
+			}
+		} else if rms > min(1300, threshold) {
 			u.active++
 			u.last = u.frames
 		}
@@ -135,15 +151,37 @@ func speechText(data []byte) (string, bool, error) {
 func transcribe(ctx context.Context, cli, model string, pcm []byte, configure func(*exec.Cmd)) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, cli, "-m", model, "-l", "en", "-ng", "-t", "4", "-np", "-nt", "-ojf", "-of", "-", "-f", "-")
+	// whisper.cpp 1.9.2 opens CON instead of the redirected stdout pipe
+	// for "-of -" on Windows. Use a unique, short-lived JSON result. Audio
+	// is piped directly from memory. No chat content is passed as an argument.
+	temp, err := os.MkdirTemp("", "echo-speech-")
+	if err != nil {
+		return "", false, err
+	}
+	defer os.RemoveAll(temp)
+	result := filepath.Join(temp, "result")
+	if filepath.Dir(cli) == filepath.Dir(model) {
+		model = filepath.Base(model)
+	}
+	cmd := exec.CommandContext(ctx, cli, "-m", model, "-l", "en", "-ng", "-t", "4", "-np", "-nt", "-ojf", "-of", result, "-f", "-")
 	cmd.Dir = filepath.Dir(cli)
 	if configure != nil {
 		configure(cmd)
 	}
 	cmd.Stdin = bytes.NewReader(waveFile(pcm))
-	data, err := cmd.Output()
+	out, err := cmd.Output()
 	if err != nil {
 		return "", false, err
 	}
-	return speechText(data)
+	data, err := os.ReadFile(result + ".json")
+	if err == nil {
+		return speechText(data)
+	}
+	// If Windows could not encode a temporary directory path, the regular
+	// text stream is still available. Always review it without token scores.
+	words := strings.Join(strings.Fields(string(out)), " ")
+	if words != "" && len(words) <= 4000 {
+		return words, false, nil
+	}
+	return "", false, err
 }
