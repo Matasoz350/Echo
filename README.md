@@ -11,7 +11,12 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Echo Core in 0.17.0
+## Echo Core in 0.18.0
+
+- Keep the **Voice** folder beside **Echo.exe** when extracting the ZIP. English dictation uses the included Whisper base.en model on your CPU. Choose **Windows speech** for another installed speech language. The optional “Hey Echo” wake phrase still needs Windows speech recognition.
+- Open **Echo Core → Test speech**. Wait for Listening, say “hello” and pause. Check the displayed words and engine name. This test never submits a chat, runs an action or creates a memory. If the level stays flat, use **Test mic** to find the right input. Lower the boost if the meter keeps reaching the end.
+- Echo buffers up to 22 seconds of microphone audio in memory, adjusts for quiet speech and transcribes locally. It discards the audio after the attempt. If Whisper cannot run or returns no words, Echo can retry the same clip using Windows speech. Clear chat transcripts can auto-send, so keep Web and Agent Mode off unless you want to review tool requests. Recognition can still make mistakes.
+
 
 - Pick a model in the chat header or choose **Chat** in the library. Echo remembers the last local model selected or used across new chats and restarts. Opening a previous conversation preserves its model when available. If a model is unavailable, Echo uses an installed one.
 - Under **Echo Core → Microphone**, select a specific device or follow the Windows default. Click **Refresh** after connecting a new headset. An unplugged selection must be reconnected or changed. Use **Test mic** to see a live peak meter for up to 20 seconds. Speak at your normal volume and adjust **Input boost** until the signal is clear. Start at 100%. Very high gain can amplify background noise. The boost applies only to Echo. The meter test does not send audio to the model.
@@ -127,10 +132,15 @@ Echo splits saved paragraphs into editable facts locally. For example, “I enjo
 
 On first launch Echo splits existing compound notes in the local database. The first new fact keeps the old position and manual links. If there is no room to expand a note, the original stays intact. The chat transcript is unchanged.
 
-- Type “Remember that I prefer short answers” in chat. Echo saves the note before requesting the reply and shows an inline receipt with Undo. Automatic memory also recognizes short “I prefer” statements and full introductions beginning with “Call me” or “Every time you chat with me call me”. Switch it off in Memory & PC to save only direct requests and manual entries. Recognition uses English phrase patterns. Only typed user text triggers a save.
+- Type “Remember that I prefer short answers” in chat. Echo saves the note before requesting the reply and shows an inline receipt with Undo. Automatic memory also recognizes short “I prefer” statements and full introductions beginning with “Call me” or “Every time you chat with me call me”. Switch it off in Memory & PC to save only direct requests and manual entries. Recognition uses English phrase patterns. Only user messages, including submitted voice transcripts, trigger saves.
 - A follow-up such as “add these things to memories” saves the preceding user message directly, skipping model responses and repeated save commands. This local action stays out of the conversation history. Look for **Added to memory** or **Already in memory** and click **View** to verify. Echo writes and verifies the selected facts locally.
 - Memory & PC opens a graph. Drag dots, pan, zoom or click Fit. Dotted lines show automatic groups based on keywords. Select a dot to edit, change group, forget or add solid links. List view lets you search and read long entries. The map starts with your existing notes. Graph layout and links are for organization only.
 - Each memory can have 600 characters, with 3,600 total. All local models receive saved notes. Avoid passwords or keys. Notes are stored in the unencrypted local chat database. Forget and Undo leave chat history and in-flight requests intact.
 - Share PC specs includes the latest hardware scan in chat requests until you turn it off or exit Echo. Sharing starts off. Use the model library to refresh the scan.
 - Attach text sends one selected UTF-8 file (.txt, .md, .csv, .json or .log, up to 8 KiB) with the next request in that chat. Click the attachment to remove it before sending. Echo does not add the attachment or hardware snapshot directly to chat history. Replies can quote them, and history includes replies. Long inputs may exceed the model's context.
 - Click Save as file under a reply, review or edit the contents, then click Create file. Echo creates a new .txt or .md file in %LOCALAPPDATA%\Echo\Workspace. Use Open workspace to find it. Echo cannot overwrite files, browse your computer independently or run model-generated commands.
+
+
+## Building the offline voice pack
+
+Run `python tools/voicepack.py` from the project directory before testing and packaging on Windows x64. The build downloads and checks the pinned [whisper.cpp Windows binaries](https://github.com/ggml-org/whisper.cpp/releases/tag/v1.9.2) and the [quantized English model](https://huggingface.co/ggerganov/whisper.cpp). Include the resulting Voice directory and NOTICE.txt in distributions. The Windows CLI uses Microsoft Visual C++ runtime libraries. A build without the folder uses Windows speech.

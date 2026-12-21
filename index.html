@@ -590,10 +590,27 @@
             optimum="50"
             value="0"
           ></meter
-          ><button id="testInput">Test mic</button>
+          ><button id="testInput">Test mic</button
+          ><button id="testWords">Test speech</button>
         </div>
         <p class="coreNote" id="inputNote" role="status">
           Speak normally during the 20-second test. Adjust the boost if needed.
+        </p>
+        <div>
+          <label for="engine">Recognition</label
+          ><select id="engine">
+            <option value="local">Whisper · English</option>
+            <option value="windows">Windows speech</option>
+          </select>
+        </div>
+        <div id="speechLanguage" hidden>
+          <label for="language">Language</label
+          ><select id="language">
+            <option value="">Automatic</option>
+          </select>
+        </div>
+        <p class="coreNote" id="engineNote">
+          Test speech shows the words here without sending a message.
         </p>
       </section>
       <div>
@@ -604,12 +621,6 @@
         For this session only. Say “Hey Echo”, pause until Listening, then ask a
         question. Web and desktop requests wait for you to press Send.
       </p>
-      <div>
-        <label for="language">Recognition</label
-        ><select id="language">
-          <option value="">Automatic</option>
-        </select>
-      </div>
       <div>
         <label for="speakMode">Read replies aloud</label
         ><select id="speakMode">

@@ -33,6 +33,7 @@ try {
             }
         }
     } else {
+        if ($p.Mode -ne 'clip') {
         # System.Speech queries Length and Position even for live streams.
         # Read complete blocks so partial pipe reads never signal end of input.
         Add-Type -TypeDefinition @'
@@ -65,6 +66,7 @@ public sealed class EchoPcm : Stream {
     public override void Write(byte[] data, int offset, int count) { throw new NotSupportedException(); }
 }
 '@
+        }
         $format = [System.Speech.AudioFormat.SpeechAudioFormatInfo]::new(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
         if ($p.Mode -eq 'pcmtest') {
             Emit 'capture'
@@ -82,8 +84,15 @@ public sealed class EchoPcm : Stream {
         $mic = [System.Speech.Recognition.SpeechRecognitionEngine]::new($choice)
         $mic.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(320)
         $mic.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(650)
-        Emit 'capture'
-        $mic.SetInputToAudioStream([EchoPcm]::new(),$format)
+        if ($p.Mode -eq 'clip') {
+            $audio = [IO.MemoryStream]::new()
+            [Console]::OpenStandardInput().CopyTo($audio)
+            $audio.Position = 0
+            $mic.SetInputToAudioStream($audio,$format)
+        } else {
+            Emit 'capture'
+            $mic.SetInputToAudioStream([EchoPcm]::new(),$format)
+        }
         if ($p.Mode -eq 'recognizetest') {
             $mic.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
             [void]$mic.Recognize([TimeSpan]::FromMilliseconds(300))
@@ -100,13 +109,13 @@ public sealed class EchoPcm : Stream {
                 $hit = $mic.Recognize([TimeSpan]::FromSeconds(5))
                 if (!(Get-Process -Id $p.Parent -ErrorAction SilentlyContinue)) { exit }
             } until ($hit -and $hit.Confidence -ge 0.80)
-            $mic.UnloadAllGrammars()
+            Emit 'woke'
+            return
         }
         $mic.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
-        Emit 'listening'
         $words = $mic.Recognize([TimeSpan]::FromSeconds(9))
         if ($words -and $words.Confidence -ge 0.68) { Emit 'heard' $words.Text }
-        elseif ($words -and $words.Confidence -ge 0.35) { Emit 'uncertain' $words.Text }
+        elseif ($words -and $words.Text) { Emit 'uncertain' $words.Text }
         else { Emit 'missed' }
     }
 } catch {
@@ -114,4 +123,5 @@ public sealed class EchoPcm : Stream {
 } finally {
     if ($speaker) { $speaker.Dispose() }
     if ($mic) { $mic.Dispose() }
+    if ($audio) { $audio.Dispose() }
 }

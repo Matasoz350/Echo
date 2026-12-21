@@ -26,6 +26,8 @@ type voiceRequest struct {
 	Mode, Voice, Language, Text, ID string
 	Microphone                      string
 	Gain                            int
+	WindowsOnly                     bool
+	audio                           []byte
 	chunks                          chan string
 	Rate, Parent                    int
 }
@@ -95,7 +97,11 @@ func (v *speechWorker) start(p voiceRequest) error {
 				v.send(event{Job: "voice", ChatID: p.ID, Kind: k, Text: s})
 			}
 		}
-		if p.Mode == "meter" {
+		if p.Mode == "listen" || p.Mode == "wake" {
+			if err := dictate(ctx, p, emit); err != nil {
+				emit("error", err.Error())
+			}
+		} else if p.Mode == "meter" {
 			test, done := context.WithTimeout(ctx, 20*time.Second)
 			defer done()
 			if err := recordPCM(test, p, nil, emit); err != nil {
@@ -160,6 +166,10 @@ func runSpeech(ctx context.Context, p voiceRequest, emit func(string, string)) e
 	defer stop()
 	var feed sync.WaitGroup
 	var audioErr error
+	if p.Mode == "clip" {
+		feed.Add(1)
+		go func() { defer feed.Done(); defer input.Close(); _, _ = input.Write(p.audio) }()
+	}
 	if p.chunks != nil {
 		feed.Add(1)
 		go func() {
@@ -190,7 +200,7 @@ func runSpeech(ctx context.Context, p voiceRequest, emit func(string, string)) e
 			go func() { defer feed.Done(); defer input.Close(); _, _ = input.Write(make([]byte, 32000)) }()
 			continue
 		}
-		if k == "capture" && !capturing && (p.Mode == "listen" || p.Mode == "wake") {
+		if k == "capture" && !capturing && p.Mode == "wake" {
 			capturing = true
 			feed.Add(1)
 			go func() {

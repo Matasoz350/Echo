@@ -11,6 +11,7 @@ const core = (() => {
     fields = [
       "microphone",
       "gain",
+      "engine",
       "speaker",
       "language",
       "tone",
@@ -36,9 +37,20 @@ const core = (() => {
     if (text && ![...el.options].some((o) => o.value === text))
       add(el, "option", text).value = text;
   }
+  const engine = $("#engine"),
+    testWords = $("#testWords");
+  const showEngine = () => {
+    $("#speechLanguage").hidden = engine.value !== "windows";
+    $("#engineNote").textContent = engine.options[0].disabled
+      ? "Whisper files missing. Extract the whole ZIP, including Voice. Windows speech is available as a fallback."
+      : "Test speech shows the words here without sending a message.";
+  };
+  engine.onchange = showEngine;
   const loaded = readCore()
     .then((raw) => {
       const data = JSON.parse(raw || "{}");
+      if (!data.engine && data.language && !/^en-/i.test(data.language))
+        engine.value = "windows";
       for (const k of fields) {
         if (typeof data[k] !== "string") continue;
         if (k === "speaker" || k === "language") option($("#" + k), data[k]);
@@ -47,7 +59,15 @@ const core = (() => {
         $("#" + k).value = data[k];
       }
     })
-    .catch(() => warn("Could not read Echo Core preferences."));
+    .catch(() => warn("Could not read Echo Core preferences."))
+    .then(() => hasWhisper())
+    .then((available) => {
+      if (!available) {
+        engine.value = "windows";
+        engine.options[0].disabled = true;
+      }
+      showEngine();
+    });
   const picker = $("#microphone"),
     gain = $("#gain"),
     meter = $("#inputMeter"),
@@ -115,11 +135,34 @@ const core = (() => {
     return "Good signal. Use your normal speaking voice.";
   }
   test.onclick = () => (session?.mode === "meter" ? stopMeter() : startMeter());
+  testWords.onclick = () => {
+    if (session?.mode === "preview") {
+      pause();
+      note.textContent = "Speech test stopped.";
+      return;
+    }
+    note.textContent = "Starting microphone…";
+    run("preview");
+  };
   function display(label = "") {
+    const preview = session?.mode === "preview";
+    testWords.textContent = preview ? "Stop test" : "Test speech";
+    testWords.setAttribute("aria-pressed", String(preview));
+    for (const element of [
+      picker,
+      gain,
+      engine,
+      $("#language"),
+      test,
+      $("#sample"),
+      $("#refreshInputs"),
+    ])
+      element.disabled = preview;
+    state.style.removeProperty("--signal");
     const testing = session?.mode === "meter";
     test.textContent = testing ? "Stop test" : "Test mic";
     test.setAttribute("aria-pressed", String(testing));
-    if (!testing) meter.value = 0;
+    if (!testing && !preview) meter.value = 0;
     state.title = session?.device
       ? "Stop voice · " + session.device
       : "Stop voice";
@@ -170,12 +213,13 @@ const core = (() => {
           : "Starting mic",
     );
     voiceCommand({
-      Mode: mode,
+      Mode: mode === "preview" ? "listen" : mode,
+      WindowsOnly: p.engine === "windows",
       ID: id,
       Voice: p.speaker,
       Microphone: p.microphone,
       Gain: Number(p.gain),
-      Language: p.language,
+      Language: p.engine === "windows" ? p.language : "",
       Rate: Number(p.rate),
       Text: text,
     }).catch((err) =>
@@ -192,6 +236,13 @@ const core = (() => {
         state.title = "Stop voice · " + Text;
         return;
       case "level":
+        session.peak = Math.max(session.peak || 0, Number(Text));
+        if (session.mode === "preview") meter.value = Number(Text);
+        if (session.listening)
+          state.style.setProperty(
+            "--signal",
+            Math.min(100, Number(Text) * 2) + "%",
+          );
         if (session.mode === "meter") {
           peak = Math.max(peak, Number(Text));
           meter.value = Number(Text);
@@ -209,13 +260,27 @@ const core = (() => {
         display("Hey Echo");
         return;
       case "listening":
+        session.listening = true;
+        session.peak = 0;
+        if (session.mode === "preview")
+          note.textContent = "Listening… Say a short phrase, then pause.";
         display("Listening");
+        return;
+      case "fallback":
+        session.fallback = Text;
+        return;
+      case "decoding":
+        session.listening = false;
+        session.decoder = Text;
+        if (session.mode === "preview")
+          note.textContent = "Transcribing with " + Text + "…";
+        display("Transcribing");
         return;
       case "speaking":
         display("Speaking");
         return;
       case "error":
-        if (session.mode === "meter") {
+        if (session.mode === "meter" || session.mode === "preview") {
           pause();
           note.textContent = Text;
           return;
@@ -244,10 +309,25 @@ const core = (() => {
       note.textContent = levelAdvice(peak);
       return;
     }
+    const missed = () =>
+      (done.fallback ? done.fallback + " " : "") +
+      (done.peak >= 97
+        ? "Audio may be distorted. Lower Input boost in Echo Core."
+        : "Audio detected, but no clear words. Try Test speech in Echo Core and check the recognition language.");
+    if (done.mode === "preview") {
+      note.textContent = done.words
+        ? (done.decoder || "Speech") +
+          " heard “" +
+          done.words +
+          "”" +
+          (done.uncertain ? " · Review suggested" : "")
+        : missed();
+      return;
+    }
     if (done.mode === "voices") {
       $("#voiceNote").textContent =
         $("#language").options.length === 1
-          ? "No recognition language found. Install a Windows speech pack."
+          ? "Hey Echo needs a Windows speech pack. You can still use the mic with Whisper."
           : "";
       resume();
       return;
@@ -257,8 +337,7 @@ const core = (() => {
       warn("Wake listening stopped. Check Windows speech settings.");
       return;
     }
-    if (done.mode === "listen" && !done.words)
-      warn("I didn’t catch that. Tap the microphone to try again.");
+    if ((done.mode === "listen" || done.missed) && !done.words) warn(missed());
     if (
       done.words &&
       done.owner === chat.ID &&
@@ -420,7 +499,7 @@ const core = (() => {
       attachments.has(chat.ID);
     $("#cloudOnce").title =
       "Type a question in the chat box first. Remove any screen or file.";
-    $("#voiceNote").textContent = "Checking Windows voices…";
+    $("#voiceNote").textContent = "";
     panel.showModal();
     run("voices");
     loaded.then(refreshInputs);

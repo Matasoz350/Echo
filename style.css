@@ -1813,3 +1813,35 @@ header:has(#voiceState:not([hidden])) .build {
   background: #0b0b0b;
   padding: 12px 0;
 }
+#testWords {
+  padding: 6px 10px;
+  border: 1px solid #383838;
+  background: #202020;
+}
+#testWords[aria-pressed="true"] {
+  background: #173227;
+  color: #b9f4d0;
+}
+#inputNote {
+  overflow-wrap: anywhere;
+  max-height: 88px;
+  overflow: auto;
+}
+#voiceState {
+  background: linear-gradient(
+    to right,
+    #266244 var(--signal, 0%),
+    #14241b var(--signal, 0%)
+  );
+}
+#coreSettings #engine {
+  max-width: 65%;
+}
+@media (max-width: 390px) {
+  #coreSettings #micPanel div:has(meter) {
+    flex-wrap: wrap;
+  }
+  #inputMeter {
+    flex-basis: 100%;
+  }
+}

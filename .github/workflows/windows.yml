@@ -18,9 +18,11 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go mod verify
+      - run: python tools/voicepack.py
       - run: go test ./...
       - run: go vet ./...
       - run: node --check app.js
+      - run: node --check core.js
       - run: node --check memory.js
       - run: node --test fit.test.js memory_rules.test.js
       - name: Build Windows x64
@@ -28,7 +30,7 @@ jobs:
         run: |
           go build -trimpath -ldflags="-s -w -H=windowsgui" -o Echo.exe .
           if ($LASTEXITCODE) { exit 1 }
-          Compress-Archive -Path Echo.exe,README.md,NOTICE.txt -DestinationPath Echo-Windows-x64.zip
+          Compress-Archive -Path Echo.exe,README.md,NOTICE.txt,Voice -DestinationPath Echo-Windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Echo-Windows-x64
@@ -36,6 +38,7 @@ jobs:
             Echo.exe
             README.md
             NOTICE.txt
+            Voice/
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/v')
         with:
