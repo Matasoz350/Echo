@@ -245,11 +245,15 @@ const core = (() => {
   $("#voicePause").onclick = mute;
   $("#voiceSkip").onclick = interrupt;
   $("#voiceWeb").onclick = () => {
+    if (session?.mode === "listen") pause();
     webSwitch.click();
+    resume();
     phase();
   };
   $("#voiceAgent").onclick = async () => {
+    if (session?.mode === "listen") pause();
     await agentSwitch.onclick();
+    resume();
     phase();
   };
   function display(label = "") {
@@ -314,7 +318,14 @@ const core = (() => {
     clearTimeout(resumeTimer);
     const p = options();
     const id = String(++serial);
-    session = { mode, id, owner: chat.ID, model: chat.Model };
+    session = {
+      mode,
+      id,
+      owner: chat.ID,
+      model: chat.Model,
+      agent: enabled(agentSwitch),
+      web: enabled(webSwitch),
+    };
     display(
       mode === "voices"
         ? ""
@@ -486,6 +497,15 @@ const core = (() => {
       idle()
     ) {
       silence = 0;
+      if (
+        (!done.agent && enabled(agentSwitch)) ||
+        (!done.web && enabled(webSwitch))
+      ) {
+        if (inVoice) line("Tools changed. Please repeat your request.");
+        else warn("Tools changed. Please repeat your request.");
+        resume();
+        return;
+      }
       if (inVoice && done.uncertain) {
         line("I heard “" + done.words + "”. Please repeat that.");
         resume();
@@ -575,9 +595,11 @@ const core = (() => {
       return;
     const start = r.readAt || 0;
     if (start >= 1350) return;
-    const pending = r.text.slice(start, 1350);
+    const list = /^(Windows Start apps|\d+ results in [A-Z]:)/i.test(r.text);
+    const pending = r.text.slice(start, list ? 320 : 1350);
     let count = pending.length;
     if (!final) {
+      if (list) return;
       const boundary = /[.!?](?=\s)|\n/.exec(pending);
       if (
         !boundary ||
@@ -606,7 +628,7 @@ const core = (() => {
     if (kind === "done" && here && shouldRead(r) && r.text) {
       stream(r, true);
       if (r.streaming && session?.mode === "stream") {
-        if (r.text.length > 1350) segment("part", "Read the rest in chat.");
+        if (r.text.length > r.readAt) segment("part", "Read the rest in chat.");
         segment("finish");
         return;
       }
@@ -764,9 +786,9 @@ const core = (() => {
     spin = 0;
   function draw(now) {
     frame = 0;
-    if (!visible || document.hidden) return;
-    if (!reduce.matches) frame = requestAnimationFrame(draw);
     const big = document.body.classList.contains("inVoice");
+    if ((!big && !visible) || document.hidden) return;
+    if (!reduce.matches) frame = requestAnimationFrame(draw);
     if (now - last < (big ? 25 : 50) && !reduce.matches) return;
     const dt = Math.max(0, Math.min(60, now - last));
     last = now;
@@ -853,8 +875,9 @@ const core = (() => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(draw);
   }
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  // Moving the orb between Chat and Voice can batch exit and entry together.
+  new IntersectionObserver((entries) => {
+    visible = entries.at(-1).isIntersecting;
     refresh();
   }).observe(canvas);
   new ResizeObserver(refresh).observe(canvas);
