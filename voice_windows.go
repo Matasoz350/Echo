@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
@@ -22,7 +23,33 @@ import (
 //go:embed voice.ps1
 var voiceScript string
 
+//go:embed neural.ps1
+var neuralScript string
+
+var neuralID = regexp.MustCompile(`^kokoro:(?:[0-9]|10)$`)
+
+func speakerFolder() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(exe), "Voice", "Speakers")
+}
+func hasSpeakers() bool {
+	dir := speakerFolder()
+	if dir == "" {
+		return false
+	}
+	for _, file := range []string{"sherpa-onnx-c-api.dll", "onnxruntime.dll", "model.int8.onnx", "tokens.txt", "voices.bin", "espeak-ng-data/phontab"} {
+		if _, err := os.Stat(filepath.Join(dir, file)); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
 type voiceRequest struct {
+	speakerDir                      string
 	Mode, Voice, Language, Text, ID string
 	Microphone                      string
 	Gain                            int
@@ -107,6 +134,30 @@ func (v *speechWorker) start(p voiceRequest) error {
 			if err := recordPCM(test, p, nil, emit); err != nil {
 				emit("error", err.Error())
 			}
+		} else if neuralID.MatchString(p.Voice) && (p.Mode == "stream" || p.Mode == "speak") {
+			started := false
+			failed := false
+			err := runSpeech(ctx, p, func(k, s string) {
+				if k == "error" {
+					failed = true
+					return
+				}
+				if k == "speaking" {
+					started = true
+				}
+				emit(k, s)
+			})
+			if ctx.Err() == nil && (err != nil || failed) {
+				if started {
+					emit("error", "Voice playback stopped. Try another voice.")
+				} else {
+					emit("voiceFallback", "Neural voice unavailable. Using the Windows voice.")
+					p.Voice = ""
+					if err := runSpeech(ctx, p, emit); err != nil {
+						emit("error", err.Error())
+					}
+				}
+			}
 		} else if err := runSpeech(ctx, p, emit); err != nil {
 			emit("error", err.Error())
 		}
@@ -147,7 +198,18 @@ func runSpeech(ctx context.Context, p voiceRequest, emit func(string, string)) e
 	}
 	worker, kill := context.WithCancel(ctx)
 	defer kill()
-	cmd := exec.CommandContext(worker, filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", voiceScript)
+	script := voiceScript
+	neural := neuralID.MatchString(p.Voice) && (p.Mode == "speak" || p.Mode == "stream" || p.Mode == "test")
+	if neural {
+		script = neuralScript
+	}
+	cmd := exec.CommandContext(worker, filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", script)
+	if neural {
+		cmd.Dir = speakerFolder()
+		if p.speakerDir != "" {
+			cmd.Dir = p.speakerDir
+		}
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	cmd.Env = append(os.Environ(), "ECHO_SPEECH="+string(data))
 	input, err := cmd.StdinPipe()

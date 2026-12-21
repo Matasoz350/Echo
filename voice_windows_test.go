@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -97,5 +100,31 @@ func TestRecognitionStream(t *testing.T) {
 	}
 	if err != nil || status != "recognizer" {
 		t.Fatal(err, status)
+	}
+}
+
+func TestNeuralSpeech(t *testing.T) {
+	dir, err := filepath.Abs(filepath.Join("Voice", "Speakers"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		t.Skip("Run tools/voicepack.py first")
+	}
+	for _, id := range []string{"kokoro:1", "kokoro:10"} {
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		samples := 0
+		err := runSpeech(ctx, voiceRequest{Mode: "test", Voice: id, Text: "Hello from Echo. This is a voice test.", speakerDir: dir}, func(k, s string) {
+			if k == "error" {
+				t.Error(s)
+			}
+			if k == "samples" {
+				samples, _ = strconv.Atoi(s)
+			}
+		})
+		cancel()
+		if err != nil || samples < 5000 {
+			t.Fatal(id, samples, err)
+		}
 	}
 }
