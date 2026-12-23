@@ -141,6 +141,19 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			if validApp(s.Name) {
+				if apps, err := startApps(ctx); err == nil {
+					real := resolveAppName(apps, s.Name)
+					if real != s.Name {
+						if link, err := matchShortcut(ctx, roots, real); err == nil {
+							if err := confirmAction(ctx, d, "Open this matching Start menu shortcut?\n\n"+link); err != nil {
+								return err
+							}
+							return registeredOpen(link)
+						}
+					}
+				}
+			}
 			// Some installed games have no Start menu shortcut.
 			if id, gameErr := resolveGame(ctx, steamRoots(), s.Name); gameErr == nil && ctx.Err() == nil {
 				return registeredOpen("steam://rungameid/" + id)
@@ -157,6 +170,7 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 
 func windowsDesktop(workspace string) *desktopTools {
 	d := &desktopTools{visible: visibleApp, gameStatus: steamStatus, pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
+	d.driver = windowsDriver(d)
 	d.files = windowsFiles
 	d.interact = interactWindows
 	d.approveUI = func(ctx context.Context, steps []desktopStep) error { return reviewControls(ctx, d, steps) }
@@ -247,7 +261,7 @@ func visibleApp(ctx context.Context, name string) bool {
 	for {
 		for _, w := range screenWindows() {
 			for _, n := range names {
-				if strings.EqualFold(w.App, n) {
+				if strings.EqualFold(w.App, n) || appKey(w.App) == appKey(n) {
 					return true
 				}
 			}

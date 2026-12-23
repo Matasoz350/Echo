@@ -18,6 +18,7 @@ type modelItem struct {
 	Size                int64
 }
 type task struct {
+	Focus  string
 	Screen *windowRef
 	Cloud  bool
 	Spoken bool

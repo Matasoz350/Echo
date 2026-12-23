@@ -142,6 +142,14 @@ func (s *storage) assist(ctx context.Context, t task, send func(event)) (bool, e
 			send(event{Kind: "token", Text: result})
 			return true, nil
 		}
+		if !wantsDraft(t) && s.desktop.driver != nil {
+			if g, ok := parseGoal(prompt, t.Focus); ok {
+				return true, s.desktop.drive(ctx, t, g, send)
+			}
+			if classify(prompt, t.Focus).Agent {
+				prompt = cleanCommand(prompt)
+			}
+		}
 		if !wantsDraft(t) {
 			if ui, matched, err := interactionPlan(prompt); matched {
 				if err != nil {
@@ -183,6 +191,9 @@ func (s *storage) assist(ctx context.Context, t task, send func(event)) (bool, e
 			err := s.desktop.perform(ctx, steps, send)
 			return true, err
 		}
+	}
+	if t.Agent && !wantsDraft(t) && classify(prompt, t.Focus).Agent {
+		return true, errPlan
 	}
 	if t.AutoRemember && !wantsDraft(t) {
 		s.autoRemember(ctx, c, prompt, send)

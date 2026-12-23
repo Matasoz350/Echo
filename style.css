@@ -2045,3 +2045,59 @@ header:has(#voiceState:not([hidden])) .build {
     padding: 7px;
   }
 }
+#liveChoice {
+  display: flex;
+  width: 100%;
+  padding: 16px;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  background: #101b15;
+  border: 1px solid #284733;
+}
+#liveChoice span,
+#consentVoice {
+  color: #b4edc9;
+  font-size: 13px;
+}
+#liveStop {
+  align-self: center;
+  flex: none;
+  margin: 6px auto 0;
+  color: #ffcac5;
+  border: 1px solid #68312e;
+  background: #231313;
+  font-size: 12px;
+  padding: 7px 12px;
+}
+#liveStop::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #ff746f;
+  border-radius: 100%;
+}
+#toolConsent {
+  max-width: min(440px, 93vw);
+  padding: 24px;
+}
+#toolConsent p {
+  line-height: 1.55;
+}
+#toolConsent div {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+#toolConsent small {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #999;
+}
+#toolConsent h2 {
+  font-size: 21px;
+}
+#toolConsent::backdrop {
+  background: #0009;
+}

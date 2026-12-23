@@ -146,6 +146,9 @@
         </button>
         <span class="build">ECHO / __VERSION__</span>
       </header>
+      <button id="liveStop" hidden title="Stop main screen sharing">
+        <span id="liveLabel">Main screen live</span> · Stop sharing ×
+      </button>
       <div id="notice" hidden role="alert"></div>
       <section id="conversation" aria-label="Voice conversation" hidden>
         <div class="voiceTop">
@@ -173,6 +176,9 @@
         </div>
         <div class="voiceBottom">
           <div class="voiceModes">
+            <button id="voiceScreen" role="switch" aria-checked="false">
+              Screen
+            </button>
             <button
               id="voiceWeb"
               role="switch"
@@ -551,9 +557,27 @@
         ><button id="write" class="accent">Create file</button>
       </div>
     </dialog>
+    <dialog id="toolConsent" aria-labelledby="consentTitle">
+      <small>ECHO · PERMISSION</small>
+      <h2 id="consentTitle"></h2>
+      <p id="consentDetail"></p>
+      <p id="consentVoice" role="status"></p>
+      <div>
+        <button id="consentNo" autofocus>Cancel</button
+        ><button id="consentYes" class="accent">Continue</button>
+      </div>
+    </dialog>
     <dialog id="screenPicker" aria-labelledby="shareTitle">
-      <small>SCREEN · ONE REQUEST</small>
-      <h2 id="shareTitle">Choose a window</h2>
+      <small>SCREEN · LOCAL VISION</small>
+      <h2 id="shareTitle">What should Echo see?</h2>
+      <button id="liveChoice">
+        <b>Share main screen</b><span>Live · View only · Esc to stop</span>
+      </button>
+      <p>
+        The primary monitor refreshes locally about once a second until you stop
+        sharing or leave this chat. Ask a question to analyze the current view.
+      </p>
+      <small>OR CHOOSE ONE WINDOW</small>
       <p id="screenPurpose"></p>
       <section id="windowList" aria-label="Visible windows"></section>
       <p id="pickerNote" role="status"></p>
@@ -617,7 +641,10 @@
         <li>In Discord, search for “project”</li>
         <li>Open Twitch and go to @example</li>
         <li>Open YouTube and search for piano lessons</li>
-        <li>Open Apple Music</li>
+        <li>Open Apple Music, then play some music</li>
+        <li>Open Brave and go to YouTube</li>
+        <li>Open Discord and call Alex</li>
+        <li>What is on my screen?</li>
         <li>List installed apps</li>
         <li>List my Downloads</li>
         <li>Find notes in Documents</li>

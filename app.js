@@ -712,7 +712,123 @@ function selectWindow(w) {
     : "Choose one window for the next request";
   updateModes();
 }
+const focusApps = new Map(),
+  gate = $("#toolConsent");
+let liveScreen = false,
+  preparing = false;
+function displayState(on) {
+  liveScreen = on;
+  $("#liveStop").hidden = !on;
+  $("#voiceScreen").setAttribute("aria-checked", String(on));
+  $("#voiceScreen").textContent = on ? "Stop screen" : "Screen";
+  $("#screenLabel").textContent = on
+    ? "Stop screen"
+    : sharedWindow
+      ? sharedWindow.App + " ×"
+      : "Screen";
+  screenButton.setAttribute("aria-pressed", String(on || !!sharedWindow));
+  screenButton.title = on
+    ? "Stop main screen sharing"
+    : "Share your main screen or one window";
+  updateModes();
+}
+async function setDisplay(on) {
+  if (!on && reply?.screen) stopReply();
+  if (on && sharedWindow) selectWindow(null);
+  if (on) $("#liveLabel").textContent = "Starting main screen…";
+  displayState(on);
+  try {
+    await shareDisplay(on);
+    return true;
+  } catch (e) {
+    displayState(false);
+    warn(String(e));
+    return false;
+  }
+}
+$("#liveStop").onclick = () => setDisplay(false);
+$("#liveChoice").onclick = async () => {
+  $("#screenPicker").close();
+  await setDisplay(true);
+  core.sync();
+};
+$("#voiceScreen").onclick = async () => {
+  if (liveScreen) return setDisplay(false);
+  if (reply || preparing) return;
+  core.pause();
+  if (await consent("screen", false)) await setDisplay(true);
+  core.sync();
+};
+function consent(type, spoken, app = "") {
+  const screen = type === "screen",
+    question = screen ? "Share your main screen?" : "Turn on Agent Mode?";
+  $("#consentTitle").textContent = app
+    ? "Share " + app + " for this task?"
+    : question;
+  $("#consentDetail").textContent = screen
+    ? "Echo refreshes your primary monitor locally about once a second. A local vision model reads the current view when you ask. Hide sensitive information. Sharing stays on until you stop it or leave this chat."
+    : "Echo will continue your request and leave Agent Mode on for this session. It can open apps and use supported controls. You can turn it off at any time.";
+  $("#consentYes").textContent = screen
+    ? "Share screen"
+    : "Turn on and continue";
+  if (app) {
+    $("#consentDetail").textContent =
+      "Windows couldn't verify the next step. Echo can inspect this one window with your local vision model. Any clicks or edits will need your approval.";
+    $("#consentYes").textContent = "Share window";
+  }
+  $("#consentVoice").textContent = "";
+  gate.showModal();
+  return new Promise((resolve) => {
+    let timer;
+    const done = (ok) => {
+      if (!gate.open) return;
+      clearTimeout(timer);
+      gate.close();
+      core.pause();
+      resolve(ok);
+    };
+    $("#consentYes").onclick = () => done(true);
+    $("#consentNo").onclick = () => done(false);
+    gate.oncancel = (e) => {
+      e.preventDefault();
+      done(false);
+    };
+    timer = setTimeout(() => done(false), 45000);
+    if (spoken) {
+      $("#consentVoice").textContent =
+        "Wait for Listening, then say yes or no.";
+      core.ask(
+        app
+          ? "May I look at the " + app + " window for this task?"
+          : question +
+              (screen
+                ? " It stays shared until you stop it."
+                : " It will stay on for this session."),
+        (result) => {
+          if (!gate.open) return;
+          const answer = (result || "")
+            .trim()
+            .toLowerCase()
+            .replace(/[.,!?]/g, "");
+          if (
+            /^(yes|yes please|yes do it|go ahead|turn it on|yes turn it on|share my screen)$/.test(
+              answer,
+            )
+          )
+            done(true);
+          else if (/^(no|no thanks|cancel|stop|never mind)$/.test(answer))
+            done(false);
+          else
+            $("#consentVoice").textContent =
+              "I couldn't confirm that. Choose below or cancel.";
+        },
+      );
+    }
+  });
+}
 screenButton.onclick = async () => {
+  if (liveScreen) return setDisplay(false);
+  core.pause();
   if (sharedWindow) return selectWindow(null);
   if (reply) return warn("Finish or stop the current reply first.");
   const list = $("#windowList");
@@ -833,7 +949,7 @@ function updateModes() {
         sharedWindow.App +
         (enabled(agentSwitch) ? " · Review actions" : " · View only"),
     );
-  if (!sharedWindow && enabled(webSwitch))
+  if (!liveScreen && !sharedWindow && enabled(webSwitch))
     hints.push("Web on · DuckDuckGo searches · Open-Meteo weather");
   if (!sharedWindow && enabled(agentSwitch))
     hints.push("Agent on · Up to 8 actions · Esc to stop");
@@ -902,6 +1018,7 @@ function answerTools(node, m) {
 const drafts = new Map();
 function openChat(c) {
   if (chat.ID !== c.ID) {
+    if (liveScreen) setDisplay(false);
     if (sharedWindow) selectWindow(null);
     if ($("textarea").value) drafts.set(chat.ID, $("textarea").value);
     else drafts.delete(chat.ID);
@@ -967,6 +1084,7 @@ async function start(kind, c = {}) {
     if (!c.Cloud) rememberModel(c.Model);
     reply = {
       spoken: c.Spoken,
+      announce: c.Announce,
       cloud: c.Cloud,
       owner: chat,
       agent: c.Agent,
@@ -989,6 +1107,12 @@ async function start(kind, c = {}) {
   try {
     const file = attachments.get(c.ID);
     if (kind === "chat") {
+      if (c.Announce && c.Agent) {
+        reply.phase = "Working on your request";
+        core.line(reply.phase);
+        if (c.Spoken && $("#speakMode").value !== "off")
+          await core.announce("Okay, I'll try that and check the result.");
+      }
       if (c.Cloud) c = { ID: c.ID, Prompt: c.Prompt, Cloud: true };
       else if (!c.Screen) c = await withContext(c);
       if (reply.stopRequested) {
@@ -1039,6 +1163,33 @@ function schedulePaint() {
 }
 function onReply({ Kind, Text, ChatID, Sources, Facts, Verified, Review }) {
   if (!reply || reply.owner.ID !== ChatID) return;
+  if (Kind === "offerWindow") {
+    const owner = reply;
+    if (
+      !owner.agent ||
+      owner.owner.ID !== chat.ID ||
+      library ||
+      $("dialog[open]")
+    ) {
+      screenDecision(Review.ID, false, 0, 0);
+      return;
+    }
+    consent("window", owner.spoken, Review.App)
+      .then((answer) => {
+        const allow = answer && owner === reply && !owner.stopRequested;
+        if (allow) {
+          owner.screen = true;
+          owner.actions = true;
+          owner.lastVerified = false;
+        }
+        return screenDecision(Review.ID, allow, 0, 0);
+      })
+      .catch((e) => {
+        stopReply();
+        warn(String(e));
+      });
+    return;
+  }
   if (Kind === "screenReview") {
     if (reply.screen && reply.agent && !reply.stopRequested)
       showScreenReview(Review);
@@ -1062,7 +1213,13 @@ function onReply({ Kind, Text, ChatID, Sources, Facts, Verified, Review }) {
     reply.sources = Sources;
     return;
   }
+  if (Kind === "focus") {
+    focusApps.set(ChatID, Text);
+    return;
+  }
   if (Kind === "action") {
+    reply.lastVerified = Verified;
+    reply.lastResult = Text;
     reply.phase = Verified ? "Verified" : "Request sent";
     updateModes();
     Text =
@@ -1073,6 +1230,7 @@ function onReply({ Kind, Text, ChatID, Sources, Facts, Verified, Review }) {
     Kind = "token";
   }
   if (Kind === "phase") {
+    if (reply.owner.ID === chat.ID && reply.announce) core.line(Text);
     reply.phase = Text;
     updateReply();
     return;
@@ -1080,12 +1238,15 @@ function onReply({ Kind, Text, ChatID, Sources, Facts, Verified, Review }) {
   const here = reply.owner.ID === chat.ID;
   const feed = $("#feed");
   if (Kind === "token") {
+    if (reply.screen && Text.includes("Screen observation"))
+      reply.observation = Text.trim();
     reply.text += Text;
     if (here) core.stream(reply);
     schedulePaint();
     return;
   }
   clearInterval(reply.timer);
+  if (gate.open) $("#consentNo").click();
   if (reply.screen) clearScreenReview();
   if ((reply.agent || reply.screen) && Kind === "failed") {
     reply.text += (reply.text ? "\n\n" : "") + "Stopped · " + Text;
@@ -1108,6 +1269,7 @@ function onReply({ Kind, Text, ChatID, Sources, Facts, Verified, Review }) {
     warn("The model returned an empty reply. Try another prompt.");
   if (Kind === "failed") warn(reply.owner.Model + " — " + Text);
   if (Kind === "stopped") warn("Reply stopped.");
+  if (Kind === "failed") reply.failure = Text;
   const finished = reply;
   reply = null;
   render();
@@ -1115,6 +1277,16 @@ function onReply({ Kind, Text, ChatID, Sources, Facts, Verified, Review }) {
 }
 window.receive = (v) => {
   const { Job, Kind, Text, Models, Items, Percent } = v;
+  if (Job === "display") {
+    if (Kind === "off") {
+      if (reply?.screen) stopReply();
+      displayState(false);
+      warn(Text);
+    }
+    if (Kind === "live" && liveScreen)
+      $("#liveLabel").textContent = "Main screen live";
+    return;
+  }
   if (Job === "voice") return core.receive(v);
   if (Job === "chat") {
     onReply(v);
@@ -1250,7 +1422,7 @@ async function withContext(c) {
     /\b(?:can you|agent|capabilities|tools|computer|screen|windows|access)\b/i.test(
       c.Prompt,
     )
-      ? " Echo can look up questions via Web or /search. Agent Mode handles up to eight supported actions including launching apps and Steam games, choosing a Steam profile, opening sites, controlling music, confirmed shutdown, writing Notepad drafts, and reviewed clicks and field edits. Screen shares one selected window for a single task. Agent Mode uses Windows Shell to open installed apps. Try List installed apps, List Downloads, Find notes in Documents, or Read and Summarize with a local text file path. File access is reviewed. No arbitrary command execution. Explain any missing actions honestly."
+      ? " Echo can look up questions via Web or /search. Agent Mode handles up to eight supported actions including launching apps and Steam games, choosing a Steam profile, opening sites, controlling music, confirmed shutdown, writing Notepad drafts, and reviewed clicks and field edits. Live main screen sharing is view only. For reviewed visual actions share a single window. Computer actions are handled outside chat. Do not promise to take an action. Agent Mode uses Windows Shell to open installed apps. Try List installed apps, List Downloads, Find notes in Documents, or Read and Summarize with a local text file path. File access is reviewed. No arbitrary command execution. Explain any missing actions honestly."
       : "") +
     "\nPC specs: " +
     pc +
@@ -1284,7 +1456,8 @@ async function withContext(c) {
   return { ...c, Messages: messages };
 }
 
-function send(mode) {
+async function send(mode) {
+  if (preparing) return;
   if (reply) {
     if (reply.owner.ID === chat.ID) stopReply();
     return;
@@ -1295,11 +1468,72 @@ function send(mode) {
     return;
   const cloud = mode === "cloud",
     spoken = mode === "voice" || core.isTranscript(text);
+  const owner = chat,
+    model = owner.Model,
+    focus = focusApps.get(owner.ID) || "";
+  let intent = {},
+    screen = cloud ? null : sharedWindow;
+  if (!cloud) {
+    preparing = true;
+    try {
+      intent = await toolIntent(text, focus);
+      if (
+        chat !== owner ||
+        input.value.trim() !== text ||
+        library ||
+        model !== chat.Model
+      )
+        return;
+      const needsAgent = intent.Agent && !enabled(agentSwitch);
+      const needsScreen = intent.Screen && !screen && !liveScreen;
+      if (needsAgent || needsScreen) {
+        core.pause();
+        if (!(await consent(needsAgent ? "agent" : "screen", spoken))) {
+          if (spoken) {
+            input.value = "";
+            core.clearTranscript();
+          }
+          warn("Cancelled. Nothing was run.");
+          core.line("Cancelled. Nothing was run.");
+          core.sync();
+          return;
+        }
+        if (
+          chat !== owner ||
+          input.value.trim() !== text ||
+          model !== chat.Model
+        )
+          return;
+        if (needsAgent && !enabled(agentSwitch)) await agentSwitch.onclick();
+        if (needsAgent && !enabled(agentSwitch)) return;
+        if (needsScreen && !(await setDisplay(true))) return;
+      }
+      if (liveScreen && !intent.Agent)
+        screen = {
+          Handle: 0,
+          PID: 0,
+          App: "Main screen",
+          Title: "Primary monitor",
+        };
+    } catch (e) {
+      warn(String(e));
+      return;
+    } finally {
+      preparing = false;
+    }
+  }
+  if (
+    chat !== owner ||
+    reply ||
+    input.value.trim() !== text ||
+    model !== chat.Model ||
+    library
+  )
+    return;
   core.clearTranscript();
   input.value = "";
   drafts.delete(chat.ID);
-  const screen = cloud ? null : sharedWindow;
-  if (screen) selectWindow(null);
+  if (sharedWindow && screen) selectWindow(null);
   if (!cloud && !screen && refersToMemory(text)) {
     memoryFollowUp(chat.Messages, text);
     return;
@@ -1318,8 +1552,10 @@ function send(mode) {
         ? $("#city").value
         : "",
     Prompt: text,
+    Focus: focus,
+    Announce: !!intent.Agent,
     Screen: screen,
-    Agent: !cloud && enabled(agentSwitch),
+    Agent: !cloud && enabled(agentSwitch) && screen?.App !== "Main screen",
     Web:
       !cloud &&
       !screen &&
@@ -1352,6 +1588,7 @@ $("#back").onclick =
       storagePage = false;
       render();
       if (library) {
+        if (liveScreen) setDisplay(false);
         $("#search").focus();
         refreshHardware();
       } else $("textarea").focus();

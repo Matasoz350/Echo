@@ -213,7 +213,9 @@ const core = (() => {
       text.length > 146 ? "…" + text.slice(-143) : text;
   }
   function leaveVoice() {
+    warmVoice("", "").catch(() => {});
     inVoice = false;
+    if (liveScreen) setDisplay(false);
     if (reply) reply.muted = true;
     pause();
     muted = false;
@@ -291,9 +293,31 @@ const core = (() => {
     $("#sample").textContent =
       session?.mode === "speak" ? "Stop" : "Test voice";
   }
+  function ask(question, callback) {
+    const listen = () => {
+      run("listen");
+      session.after = (done) => callback(done?.uncertain ? "" : done?.words);
+    };
+    if ($("#speakMode").value === "off") {
+      listen();
+      return;
+    }
+    run("speak", question);
+    session.after = () => {
+      if ($("#toolConsent").open) listen();
+    };
+  }
+  function announce(text) {
+    return new Promise((resolve) => {
+      run("speak", text);
+      session.after = resolve;
+      session.ack = true;
+    });
+  }
   function pause() {
     clearTimeout(resumeTimer);
     if (!session) return;
+    if (session.ack) session.after();
     if (session.mode === "stream" && reply) reply.muted = true;
     session = null;
     voiceCommand({ Mode: "stop", ID: String(++serial) }).catch((e) =>
@@ -349,6 +373,13 @@ const core = (() => {
   }
   function receive({ ChatID, Kind, Text }) {
     if (!session || session.id !== ChatID) return;
+    if (session.after && (Kind === "end" || Kind === "error")) {
+      const done = session;
+      session = null;
+      display();
+      done.after(Kind === "error" ? null : done);
+      return;
+    }
     switch (Kind) {
       case "input":
         session.device = Text;
@@ -388,6 +419,8 @@ const core = (() => {
         display("Hey Echo");
         return;
       case "listening":
+        if (session.after && $("#toolConsent").open)
+          $("#consentVoice").textContent = "Listening · Say yes or no";
         session.listening = true;
         session.energy = 0;
         session.peak = 0;
@@ -552,6 +585,10 @@ const core = (() => {
       return;
     }
     warn("");
+    warmVoice(
+      chat.Model,
+      items.find((m) => m.Name === chat.Model)?.Store || "ollama",
+    ).catch(() => {});
     inVoice = true;
     muted = false;
     silence = 0;
@@ -624,6 +661,26 @@ const core = (() => {
       b.onclick = () => {
         if (!reply && !sharedWindow) screenButton.click();
       };
+    }
+    if (
+      here &&
+      shouldRead(r) &&
+      r.announce &&
+      !r.streaming &&
+      (kind === "failed" || (kind === "done" && r.actions))
+    ) {
+      const result =
+        kind === "failed"
+          ? "I couldn't finish. " + r.failure
+          : r.observation
+            ? r.observation
+            : r.lastVerified
+              ? "Confirmed. " + r.lastResult
+              : "I sent the request, but I couldn't verify the result. Check " +
+                r.lastResult;
+      line(result);
+      run("speak", clean(result).slice(0, 480));
+      return;
     }
     if (kind === "done" && here && shouldRead(r) && r.text) {
       stream(r, true);
@@ -751,6 +808,9 @@ const core = (() => {
   state.onclick = stop;
   $("#talkPage").onclick = mic.onclick = orb.onclick = talk;
   return {
+    line,
+    ask,
+    announce,
     energy: () => Math.min(1, session?.energy || 0),
     pause,
     receive,

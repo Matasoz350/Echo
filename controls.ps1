@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $action = $env:ECHO_ACTION
 $target = $env:ECHO_TARGET
-if ($action -eq 'music') {
+if ($action -in @('music','playback')) {
     Add-Type -AssemblyName System.Runtime.WindowsRuntime
     $manager = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType=WindowsRuntime]
     function Wait-EchoOperation($operation, $resultType) {
@@ -17,6 +17,15 @@ if ($action -eq 'music') {
         $sessions.GetSessions() | Where-Object { $_.SourceAppUserModelId -like 'AppleInc.AppleMusic*!*' } | Select-Object -First 1
     }
     $music = Find-EchoMusic
+    if ($action -eq 'playback') {
+        if ($env:ECHO_PLAYER -ne 'Apple Music') {exit 4}
+        if (!$music) {exit 4}
+        if ($target -eq 'status') {
+            if ($music.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') {exit 0}
+            exit 4
+        }
+        if ($target -in @('play','resume') -and $music.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') {exit 0}
+    }
     if (!$music) {
         $app = Get-StartApps | Where-Object { $_.AppID -match '^AppleInc\.AppleMusic(?:Win)?_[a-z0-9]+![a-z0-9._-]+$' } | Select-Object -First 1
         if (!$app) { exit 3 }
@@ -36,6 +45,16 @@ if ($action -eq 'music') {
         default { $music.TryPlayAsync() }
     }
     if (!(Wait-EchoOperation $op ([bool]))) { exit 4 }
+    if ($action -eq 'playback') {
+        if ($target -in @('previous','skip','next')) {exit 4}
+        $wanted=if ($target -in @('pause','stop')) {'Paused'} else {'Playing'}
+        for ($i=0;$i -lt 12;$i++) {
+            Start-Sleep -Milliseconds 250
+            $music=Find-EchoMusic
+            if ($music -and $music.GetPlaybackInfo().PlaybackStatus.ToString() -eq $wanted) {exit 0}
+        }
+        exit 4
+    }
     exit 0
 }
 if ($action -eq 'account') {

@@ -122,10 +122,22 @@ type bitmapHeader struct {
 	Used, Important        uint32
 }
 
+func captureSize(win windowRef) (int, int, error) {
+	if !isMonitor(win) {
+		return clientSize(win)
+	}
+	metric := user32.NewProc("GetSystemMetrics")
+	x, _, _ := metric.Call(0)
+	y, _, _ := metric.Call(1)
+	if x < 80 || y < 50 || x > 8192 || y > 8192 || x*y > 36000000 {
+		return 0, 0, unavailableFrame
+	}
+	return int(x), int(y), nil
+}
 func renderWindow(win windowRef) (screenFrame, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	w, h, e := clientSize(win)
+	w, h, e := captureSize(win)
 	if e != nil {
 		return screenFrame{}, e
 	}
@@ -150,7 +162,12 @@ func renderWindow(win windowRef) (screenFrame, error) {
 		return screenFrame{}, unavailableFrame
 	}
 	// PW_CLIENTONLY | PW_RENDERFULLCONTENT. Never fall back to the desktop.
-	ok, _, _ := user32.NewProc("PrintWindow").Call(win.Handle, mem, 3)
+	var ok uintptr
+	if isMonitor(win) {
+		ok, _, _ = gdi.NewProc("BitBlt").Call(mem, 0, 0, uintptr(w), uintptr(h), dc, 0, 0, 0x40cc0020)
+	} else {
+		ok, _, _ = user32.NewProc("PrintWindow").Call(win.Handle, mem, 3)
+	}
 	selectObj.Call(mem, old)
 	if ok == 0 {
 		return screenFrame{}, unavailableFrame
@@ -161,7 +178,7 @@ func renderWindow(win windowRef) (screenFrame, error) {
 	if rows != uintptr(h) {
 		return screenFrame{}, unavailableFrame
 	}
-	if width, height, err := clientSize(win); err != nil || width != w || height != h {
+	if width, height, err := captureSize(win); err != nil || width != w || height != h {
 		return screenFrame{}, gone
 	}
 	scale := max(1440, w, h)

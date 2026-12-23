@@ -27,7 +27,7 @@ func control(ctx context.Context, s desktopStep) error {
 	ctx, cancel := context.WithTimeout(ctx, 22*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", controls)
-	cmd.Env = append(os.Environ(), "ECHO_ACTION="+s.ID, "ECHO_TARGET="+s.Name)
+	cmd.Env = append(os.Environ(), "ECHO_ACTION="+s.ID, "ECHO_PLAYER="+s.Profile, "ECHO_TARGET="+s.Name)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	return cmd.Run()
 }

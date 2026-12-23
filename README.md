@@ -11,7 +11,15 @@ Echo uses the Ollama server at 127.0.0.1:11434. Downloads require internet acces
 
 This preview supports text conversations, optional web searches and limited Windows automation. Updates are manual. To upgrade manually, close Echo and extract the newer ZIP into a fresh folder. Chat history stays in the same Windows account.
 
-## Echo Core in 0.19.0
+## Echo 0.20.0
+
+- If Agent Mode is off, a recognized computer request opens a permission prompt. Say “yes” or “no” in Voice, or choose a button. Approval continues the original request and keeps Agent Mode on until disabled or Echo closes. Initial voice acknowledgement means Echo is starting work. Check the final result and individual action receipts.
+- Try “Open Brave and go to YouTube”, then “Play an interesting video”. Echo can launch Brave, Chrome, Edge and Firefox by name. It looks for the expected hostname in the active address bar. An open browser alone does not confirm a site or video. For an unspecified browser in a combined YouTube playback request, Echo tries Brave.
+- Try “Open Apple Music” followed by “Play some music”. Echo checks the Windows media session and can suggest visible controls if there is no playable queue. To choose a playlist, ask “Play a playlist”. Sign in and make sure music is available. App, region, account, language and accessibility support affect results.
+- Echo can send visible control names from the target app to your local model to choose a next step. Review the proposed control in Windows. Echo checks again after pressing it. If the controls are unavailable, Echo can offer a one-task visual check with an installed local vision model. This does not retry dispatched clicks. “Open Discord and call Alex” requires one named, visible contact, detectable conversation and call controls, and approval before dialing. Echo cannot confirm that another person answered.
+- Voice starts warming the selected local model while you speak. First use may still be slower. This update uses existing providers.
+
+## Echo Core
 
 - Keep the **Voice** folder beside **Echo.exe** when extracting the ZIP. English dictation uses the included Whisper base.en model on your CPU. Choose **Windows speech** for another installed speech language. The optional “Hey Echo” wake phrase still needs Windows speech recognition.
 - Open **Echo Core → Test speech**. Wait for Listening, say “hello” and pause. Check the displayed words and engine name. This test never submits a chat, runs an action or creates a memory. If the level stays flat, use **Test mic** to find the right input. Lower the boost if the meter keeps reaching the end.
@@ -35,9 +43,13 @@ Both switches above the prompt start off and apply across chats until you switch
 
 ### Screen
 
+**Main screen** is a separate, view-only mode. Choose Screen → Share main screen or ask “What is on my screen?” and approve. A visible indicator stays on. Echo keeps the latest frame of the primary display in RAM, refreshing about once a second. A local vision model receives the latest view when you ask a question. The model does not analyze continuously or see earlier frames. Minimize Echo or move it aside to reveal the content you want to ask about. Hide private windows and notifications. Stop sharing with the indicator or Esc. Changing chats or leaving Voice also stops sharing.
+
+**One window** supports reviewed visual controls and works for a single task.
+
 Choose an installed local vision model and open the app you want to share. Click **Screen**, pick a visible window, and send one message. With Agent Mode off, ask a question such as “What does this error mean?” With Agent Mode on, try “Find Rob Run in my library.” This can take up to five reviewed actions. Echo shows the actual proposed point on a preview. Click the preview to correct the point, then approve or stop. For a field edit, check the exact field and text. The text must appear in your request.
 
-Echo checks the model's vision capability before capturing. Only the chosen window's client area is captured. Images stay in memory and go to the local Ollama endpoint, without web search, attachments, chat history or memory. Echo saves your message and the text response in chat history. Avoid private information and check every proposed action. Screen sharing expires after that task. Press Stop or Esc to cancel.
+For a one-window task Echo checks the model’s vision capability before capturing. Only the chosen window's client area is captured. Images stay in memory and go to the local Ollama endpoint, without web search, attachments, chat history or memory. Echo saves your message and the text response in chat history. Avoid private information and check every proposed action. Screen sharing expires after that task. Press Stop or Esc to cancel.
 
 The model looks again after input. Visual observations can be wrong. Echo stops if the image stays identical or the selected window disappears. If the target changes during review, Echo discards the approval and can inspect a fresh image once. Any new action requires a new review. Some apps block capture, ignore window clicks, or lack accessible text fields. Restore minimized windows and use the standard Agent Mode tools when appropriate.
 

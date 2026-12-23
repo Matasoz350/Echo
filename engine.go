@@ -244,7 +244,7 @@ func runTask(ctx context.Context, kind string, t task, s *storage, send func(eve
 			}
 			return s.desktop.see(ctx, t, send)
 		}
-		if !t.Agent && desktopRequest(t.Prompt) {
+		if !t.Agent && classify(t.Prompt, t.Focus).Agent {
 			send(event{Kind: "token", Text: "Agent Mode is off. Turn it on and ask again. No computer action was taken."})
 			return nil
 		}

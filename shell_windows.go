@@ -6,10 +6,12 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -17,7 +19,20 @@ import (
 const inventoryScript = `
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-$apps=@(Get-StartApps | Select-Object Name,AppID)
+$apps=@()
+try {$apps=@(Get-StartApps | Select-Object Name,AppID)} catch {}
+try {
+ $folder=(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder')
+ if ($folder) {
+  $known=@{}
+  foreach ($entry in $apps) {$known[$entry.AppID]=$true}
+  foreach ($item in $folder.Items()) {
+   if ($item.Path -and $item.Name -and !$known.ContainsKey($item.Path)) {
+    $apps+=[pscustomobject]@{Name=$item.Name; AppID=$item.Path}
+   }
+  }
+ }
+} catch {}
 if (!($apps | Where-Object { $_.AppID -like 'AppleInc.AppleMusic*!*' })) {
  foreach ($pkg in @(Get-AppxPackage -Name 'AppleInc.AppleMusic*' -ErrorAction SilentlyContinue)) {
   $manifest=Get-AppxPackageManifest -Package $pkg.PackageFullName -ErrorAction SilentlyContinue
@@ -52,6 +67,9 @@ func openPackaged(ctx context.Context, d *desktopTools, name string) error {
 	if err != nil {
 		return err
 	}
+	if appKey(name) != "applemusic" {
+		name = resolveAppName(apps, name)
+	}
 	id, err := packagedApp(apps, name)
 	if err != nil {
 		return err
@@ -63,6 +81,9 @@ func openPackaged(ctx context.Context, d *desktopTools, name string) error {
 	}
 	if ctx.Err() != nil || !d.enabled.Load() {
 		return errors.New("Agent stopped.")
+	}
+	if activatePackage(id) {
+		return nil
 	}
 	return openFolder(`shell:AppsFolder\` + id)
 }
@@ -98,4 +119,33 @@ func windowsFiles(ctx context.Context, d *desktopTools, q shellRequest) (string,
 		path = filepath.Join(base, rel)
 	}
 	return fileResult(ctx, q, path, func(text string) error { return confirmAction(ctx, d, text) }, openFolder)
+}
+
+// Activate the package through the Windows application activation manager.
+// The launcher's return code alone never counts as a visible window.
+func activatePackage(id string) bool {
+	if !packageID.MatchString(id) {
+		return false
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	ole := windows.NewLazySystemDLL("ole32.dll")
+	hr, _, _ := ole.NewProc("CoInitializeEx").Call(0, 0)
+	if int32(hr) < 0 {
+		return false
+	}
+	defer windows.CoUninitialize()
+	cls, _ := windows.GUIDFromString("{45BA127D-10A8-46EA-8AB7-56EA9078943C}")
+	iid, _ := windows.GUIDFromString("{2E941141-7F97-4756-BA1D-9DECDE894A3D}")
+	var manager *struct{ v *[4]uintptr }
+	hr, _, _ = ole.NewProc("CoCreateInstance").Call(uintptr(unsafe.Pointer(&cls)), 0, 4, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&manager)))
+	if int32(hr) < 0 || manager == nil {
+		return false
+	}
+	defer syscall.SyscallN(manager.v[2], uintptr(unsafe.Pointer(manager)))
+	name, _ := windows.UTF16PtrFromString(id)
+	var pid uint32
+	hr, _, _ = syscall.SyscallN(manager.v[3], uintptr(unsafe.Pointer(manager)), uintptr(unsafe.Pointer(name)), 0, 0, uintptr(unsafe.Pointer(&pid)))
+	runtime.KeepAlive(name)
+	return int32(hr) >= 0
 }

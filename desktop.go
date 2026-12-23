@@ -21,6 +21,7 @@ type desktopStep struct {
 	Desktop              bool
 }
 type desktopTools struct {
+	driver     *driver
 	screen     *screenTools
 	files      func(context.Context, *desktopTools, shellRequest) (string, error)
 	approveUI  func(context.Context, []desktopStep) error
@@ -275,6 +276,16 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 			if ctx.Err() != nil {
 				return errors.New("Agent stopped.")
 			}
+		}
+		if verified && (s.ID == "music" || s.ID == "shortcut" || s.ID == "notepad" || s.ID == "calculator" || s.ID == "paint" || s.ID == "steam") {
+			app := s.ID
+			if s.ID == "music" {
+				app = "Apple Music"
+			}
+			if s.ID == "shortcut" {
+				app = s.Name
+			}
+			send(event{Kind: "focus", Text: app})
 		}
 		send(event{Kind: "action", Text: label, Verified: verified})
 	}

@@ -39,7 +39,7 @@ var memoryRules string
 //go:embed core.js
 var coreScript string
 
-var version = "0.19.0"
+var version = "0.20.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {
@@ -169,6 +169,14 @@ func main() {
 	})
 	stores.desktop = windowsDesktop(folder)
 	stores.desktop.screen = windowsScreen()
+	live := &liveDisplay{capture: func() (screenFrame, error) { return renderWindow(windowRef{App: "Main screen"}) }, escape: func() bool { return keyHeld(0x1b) }, notify: send}
+	defer live.close()
+	stores.desktop.screen.live = live
+	bind("shareDisplay", live.toggle)
+	bind("toolIntent", classify)
+	warmer := &preloader{}
+	defer warmer.close()
+	bind("warmVoice", func(model, store string) { warmer.start(stores, model, store) })
 	bind("listScreenWindows", screenWindows)
 	bind("screenDecision", stores.desktop.screen.gate.resolve)
 	background := &jobs{run: stores.run, send: send}

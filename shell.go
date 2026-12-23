@@ -206,3 +206,31 @@ func desktopRequest(prompt string) bool {
 	}
 	return false
 }
+
+// Permit a shortened display name only when there is one unique candidate
+// and Windows will show the full resolved name for confirmation.
+func resolveAppName(apps []installedApp, requested string) string {
+	key := appKey(requested)
+	if len(key) < 3 {
+		return requested
+	}
+	var name string
+	ambiguous := false
+	for _, a := range apps {
+		k := appKey(a.Name)
+		if k == key {
+			return a.Name
+		}
+		if !strings.HasPrefix(k, key) || !validApp(a.Name) {
+			continue
+		}
+		if name != "" && name != a.Name {
+			ambiguous = true
+		}
+		name = a.Name
+	}
+	if ambiguous || name == "" {
+		return requested
+	}
+	return name
+}
