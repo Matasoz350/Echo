@@ -88,6 +88,7 @@ func (g *reviewGate) review(ctx context.Context, r screenReview, send func(event
 }
 
 type screenTools struct {
+	aim     func(context.Context, windowRef, int, int) error
 	live    *liveDisplay
 	capture func(context.Context, windowRef) (screenFrame, error)
 	click   func(context.Context, windowRef, int, int, int, int) error
@@ -331,6 +332,11 @@ func (d *desktopTools) see(ctx context.Context, t task, send func(event)) error 
 		x, y := decision.X, decision.Y
 		if x < 0 || x > 1000 || y < 0 || y > 1000 {
 			return errors.New("Invalid preview position.")
+		}
+		if s.aim != nil && a.Action == "click" {
+			if err := s.aim(ctx, w, min(frame.width-1, x*frame.width/1000), min(frame.height-1, y*frame.height/1000)); err != nil {
+				return err
+			}
 		}
 		now, err := s.capture(ctx, w)
 		if err != nil {

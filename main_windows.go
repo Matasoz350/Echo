@@ -39,7 +39,7 @@ var memoryRules string
 //go:embed core.js
 var coreScript string
 
-var version = "0.20.0"
+var version = "0.21.0"
 
 // Older Windows versions ignore unsupported caption attributes.
 func darkCaption(hwnd uintptr) {

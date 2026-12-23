@@ -71,6 +71,22 @@ func openPackaged(ctx context.Context, d *desktopTools, name string) error {
 		name = resolveAppName(apps, name)
 	}
 	id, err := packagedApp(apps, name)
+	if err != nil && appKey(name) != "applemusic" {
+		var candidate string
+		for _, app := range apps {
+			if !strings.EqualFold(app.Name, name) || !shellID.MatchString(app.AppID) {
+				continue
+			}
+			if candidate != "" && candidate != app.AppID {
+				return errors.New("Several Windows apps match. Choose the exact Start menu name.")
+			}
+			candidate = app.AppID
+		}
+		if candidate != "" {
+			id = candidate
+			err = nil
+		}
+	}
 	if err != nil {
 		return err
 	}

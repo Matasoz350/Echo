@@ -18,7 +18,7 @@ func testFrame(level byte) screenFrame {
 	return screenFrame{p, 360, 240}
 }
 func TestVisionTurn(t *testing.T) {
-	for _, mode := range []string{"allow", "view", "reject", "changed", "text model", "cloud", "bad text", "unchanged", "replan"} {
+	for _, mode := range []string{"interrupted", "allow", "view", "reject", "changed", "text model", "cloud", "bad text", "unchanged", "replan"} {
 		t.Run(mode, func(t *testing.T) {
 			turn := testTurn("Click the blue tab")
 			turn.Agent = mode != "view"
@@ -39,6 +39,12 @@ func TestVisionTurn(t *testing.T) {
 						return testFrame(248), nil
 					}
 					return testFrame(2), nil
+				},
+				aim: func(ctx context.Context, w windowRef, x, y int) error {
+					if mode == "interrupted" {
+						return context.Canceled
+					}
+					return nil
 				},
 				click: func(ctx context.Context, w windowRef, x, y, width, height int) error {
 					if x != 90 || y != 120 || width != 360 || height != 240 {

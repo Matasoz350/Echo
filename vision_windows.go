@@ -22,7 +22,8 @@ var (
 	captureLock      sync.Mutex
 )
 
-func windowInfo(h uintptr) (windowRef, bool) {
+func windowInfo(h uintptr) (windowRef, bool) { return inspectWindow(h, false) }
+func inspectWindow(h uintptr, launchOnly bool) (windowRef, bool) {
 	hwnd := windows.HWND(h)
 	if h == 0 || !windows.IsWindowVisible(hwnd) {
 		return windowRef{}, false
@@ -46,6 +47,9 @@ func windowInfo(h uintptr) (windowRef, bool) {
 	}
 	app := filepath.Base(windows.UTF16ToString(buf[:size]))
 	app = strings.TrimSuffix(app, filepath.Ext(app))
+	if launchOnly && appKey(app) == "nordpass" {
+		return windowRef{h, pid, app, ""}, true
+	}
 	if !validApp(app) {
 		return windowRef{}, false
 	}
@@ -58,6 +62,21 @@ func windowInfo(h uintptr) (windowRef, bool) {
 		return windowRef{}, false
 	}
 	return windowRef{h, pid, app, title}, true
+}
+
+var launchedWindowCallback = windows.NewCallback(func(h uintptr, p unsafe.Pointer) uintptr {
+	found := (*bool)(p)
+	if w, ok := inspectWindow(h, true); ok && appKey(w.App) == "nordpass" {
+		*found = true
+		return 0
+	}
+	return 1
+})
+
+func nordPassVisible() bool {
+	found := false
+	windows.EnumWindows(launchedWindowCallback, unsafe.Pointer(&found))
+	return found
 }
 
 var windowCallback = windows.NewCallback(func(h uintptr, p unsafe.Pointer) uintptr {
@@ -258,7 +277,7 @@ func windowClick(ctx context.Context, w windowRef, x, y, width, height int) erro
 	return nil
 }
 func windowsScreen() *screenTools {
-	return &screenTools{capture: snapshot, click: windowClick, settle: 950 * time.Millisecond,
+	return &screenTools{capture: snapshot, aim: aimWindow, click: visibleClick, settle: 950 * time.Millisecond,
 		fill: func(ctx context.Context, w windowRef, i interaction) (string, bool, error) {
 			if _, _, err := clientSize(w); err != nil {
 				return "", false, err

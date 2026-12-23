@@ -41,6 +41,12 @@ func draftStep(prompt, body string) desktopStep {
 	return desktopStep{ID: "draft", Label: folder + " / " + name + " · Notepad", Draft: body, Desktop: desktop, Name: name}
 }
 
+func namedLink(file, name string) bool {
+	if strings.EqualFold(file, name+".lnk") {
+		return true
+	}
+	return strings.EqualFold(filepath.Ext(file), ".lnk") && appName.MatchString(name) && appKey(strings.TrimSuffix(file, filepath.Ext(file))) == appKey(name)
+}
 func matchShortcut(ctx context.Context, roots []string, name string) (string, error) {
 	var found string
 	for _, root := range roots {
@@ -51,7 +57,7 @@ func matchShortcut(ctx context.Context, roots []string, name string) (string, er
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if err != nil || d.IsDir() || !d.Type().IsRegular() || !strings.EqualFold(d.Name(), name+".lnk") {
+			if err != nil || d.IsDir() || !d.Type().IsRegular() || !namedLink(d.Name(), name) {
 				return nil
 			}
 			if found != "" {

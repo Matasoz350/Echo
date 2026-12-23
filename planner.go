@@ -99,7 +99,7 @@ func compilePlan(p string, proposals []proposal) ([]desktopStep, error) {
 				return nil, errPlan
 			}
 		case "account":
-			if !namedProfile || !simpleTarget.MatchString(target) || profile != "" || hasStep(out, "game") {
+			if !steamWord.MatchString(p) || !namedProfile || !simpleTarget.MatchString(target) || profile != "" || hasStep(out, "game") {
 				return nil, errPlan
 			}
 			if !hasStep(out, "steam") {
@@ -108,7 +108,7 @@ func compilePlan(p string, proposals []proposal) ([]desktopStep, error) {
 			profile = target
 			steps = []desktopStep{{ID: "account", Name: target, Label: "Steam account · " + target}}
 		case "game":
-			if !simpleTarget.MatchString(target) || !gameCue.MatchString(p) || (!steamWord.MatchString(p) && knownGame(target) == "" && !strings.Contains(strings.ToLower(p), "play")) || namedProfile && profile != "" && hasStep(out, "game") {
+			if !simpleTarget.MatchString(target) || !gameCue.MatchString(p) || (!steamWord.MatchString(p) && knownGame(target) == "" && !mentioned(p, "game")) || namedProfile && profile != "" && hasStep(out, "game") {
 				return nil, errPlan
 			}
 			if namedProfile && profile == "" {
@@ -159,7 +159,7 @@ func compilePlan(p string, proposals []proposal) ([]desktopStep, error) {
 	return out, nil
 }
 
-const plannerInstruction = `Plan this Windows request in order using only the listed actions. Return JSON with steps. Each step has action, target and site. Copy target exactly from the user's words, excluding verbs. site is empty unless searching or navigating a channel, when it must be a site named by the user. open = named app, folder or site. game = Steam game title. account = Steam profile display name, always before game. channel = handle on a named site. search = search words on a named site. repository = GitHub repo. music = Apple Music playback verb. A destination includes opening its site. Account includes opening Steam. Do not invent a target, run code or omit tasks. Use an empty list if unsupported. Example for "Fire up Discord and play My Game on Steam as the Example account": {"steps":[{"action":"open","target":"Discord","site":""},{"action":"account","target":"Example","site":""},{"action":"game","target":"My Game","site":""}]}`
+const plannerInstruction = `Plan this Windows request in order using only the listed actions. Return JSON with steps. Each step has action, target and site. Copy target exactly from the user's words, excluding verbs. site is empty unless searching or navigating a channel, when it must be a site named by the user. open = named app, folder or site. game = Steam game title. account = Steam profile display name, always before game. channel = handle on a named site. search = search words on a named site. repository = GitHub repo. music = Apple Music playback verb. A destination includes opening its site. Account includes opening Steam. Do not invent a target, run code or omit tasks. Use an empty list if unsupported. Only choose game when Steam or a game is explicitly named. An unknown app is an open request. Never reinterpret music or a desktop app as a game.`
 
 func propose(ctx context.Context, c conversation, p, feedback string) ([]proposal, error) {
 	str := map[string]any{"type": "string"}

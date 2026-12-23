@@ -122,6 +122,18 @@ if ($node.Current.IsPassword -or $node.Current.IsOffscreen -or !$node.Current.Is
 $h = [IntPtr]$node.Current.NativeWindowHandle
 $parent = [IntPtr]$found[0].Window.Current.NativeWindowHandle
 $ownerId = $found[0].Window.Current.ProcessId
+if ($action -eq 'click' -and $env:ECHO_POINTER -eq '1') {
+    $rect=$node.Current.BoundingRectangle
+    if ($rect.IsEmpty -or $rect.Width -lt 2 -or $rect.Height -lt 2) {exit 20}
+    $nameBefore=$node.Current.Name
+    $x=[int]($rect.X+$rect.Width/2)
+    $y=[int]($rect.Y+$rect.Height/2)
+    [Console]::WriteLine("aim $($parent.ToInt64()) $ownerId $x $y")
+    [Console]::Out.Flush()
+    if ([Console]::In.ReadLine() -ne 'proceed') {exit 20}
+    $again=$node.Current
+    if ($again.IsOffscreen -or !$again.IsEnabled -or $again.IsPassword -or $again.Name -cne $nameBefore -or !$again.BoundingRectangle.Equals($rect)) {exit 20}
+}
 if ($found[0].Standard -eq 'edit' -and $action -eq 'type') {
     if (![EchoStandardControl]::Fill($h,$parent,$ownerId,$value,($target -eq 'Search'))) {exit 15}
     Write-Output 'typed'

@@ -760,17 +760,13 @@ $("#voiceScreen").onclick = async () => {
   core.sync();
 };
 function consent(type, spoken, app = "") {
-  const screen = type === "screen",
-    question = screen ? "Share your main screen?" : "Turn on Agent Mode?";
+  const question = "Share your main screen?";
   $("#consentTitle").textContent = app
     ? "Share " + app + " for this task?"
     : question;
-  $("#consentDetail").textContent = screen
-    ? "Echo refreshes your primary monitor locally about once a second. A local vision model reads the current view when you ask. Hide sensitive information. Sharing stays on until you stop it or leave this chat."
-    : "Echo will continue your request and leave Agent Mode on for this session. It can open apps and use supported controls. You can turn it off at any time.";
-  $("#consentYes").textContent = screen
-    ? "Share screen"
-    : "Turn on and continue";
+  $("#consentDetail").textContent =
+    "Echo refreshes your primary monitor locally about once a second. A local vision model reads the current view when you ask. Hide sensitive information. Sharing stays on until you stop it or leave this chat.";
+  $("#consentYes").textContent = "Share screen";
   if (app) {
     $("#consentDetail").textContent =
       "Windows couldn't verify the next step. Echo can inspect this one window with your local vision model. Any clicks or edits will need your approval.";
@@ -800,10 +796,7 @@ function consent(type, spoken, app = "") {
       core.ask(
         app
           ? "May I look at the " + app + " window for this task?"
-          : question +
-              (screen
-                ? " It stays shared until you stop it."
-                : " It will stay on for this session."),
+          : question + " It stays shared until you stop it.",
         (result) => {
           if (!gate.open) return;
           const answer = (result || "")
@@ -975,6 +968,7 @@ webSwitch.onclick = () => {
   updateModes();
 };
 agentSwitch.onclick = async () => {
+  core.cancelAgent();
   const on = !enabled(agentSwitch);
   agentSwitch.disabled = true;
   if (!on && reply?.agent) stopReply();
@@ -1018,6 +1012,7 @@ function answerTools(node, m) {
 const drafts = new Map();
 function openChat(c) {
   if (chat.ID !== c.ID) {
+    core.cancelAgent();
     if (liveScreen) setDisplay(false);
     if (sharedWindow) selectWindow(null);
     if ($("textarea").value) drafts.set(chat.ID, $("textarea").value);
@@ -1488,12 +1483,15 @@ async function send(mode) {
       const needsScreen = intent.Screen && !screen && !liveScreen;
       if (needsAgent || needsScreen) {
         core.pause();
-        if (!(await consent(needsAgent ? "agent" : "screen", spoken))) {
-          if (spoken) {
+        if (
+          (needsAgent && !(await core.askAgent(spoken))) ||
+          (needsScreen && !(await consent("screen", spoken)))
+        ) {
+          if (spoken && owner === chat && input.value.trim() === text) {
             input.value = "";
             core.clearTranscript();
           }
-          warn("Cancelled. Nothing was run.");
+          if (!spoken) warn("Cancelled. Nothing was run.");
           core.line("Cancelled. Nothing was run.");
           core.sync();
           return;
@@ -1596,6 +1594,7 @@ $("#back").onclick =
 $("#refresh").onclick = () => start("scan");
 $("#cancel").onclick = () => cancelJob(job);
 $("#active").onchange = (e) => {
+  core.cancelAgent();
   chat.Model = e.target.value;
   rememberModel(chat.Model);
   if (chat.Messages.length) persist(chat);

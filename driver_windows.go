@@ -148,8 +148,11 @@ func windowsDriver(d *desktopTools) *driver {
 			if _, _, e := clientSize(w); e != nil {
 				return e
 			}
-			if err := confirmAction(ctx, d, "Press this visible control once?\n\n"+contact+" "+w.App+" · "+label+"\n"+w.Title); err != nil {
-				return err
+			routine := contact == "" && applePlayer(w) && routineMusicControl(label)
+			if !routine {
+				if err := confirmAction(ctx, d, "Press this visible control once?\n\n"+contact+" "+w.App+" · "+label+"\n"+w.Title); err != nil {
+					return err
+				}
 			}
 			if _, _, e := clientSize(w); e != nil {
 				return e
@@ -163,7 +166,7 @@ func windowsDriver(d *desktopTools) *driver {
 					return errors.New("Could not verify the contact. No call started.")
 				}
 			}
-			_, _, err := scopedInteraction(ctx, interaction{App: w.App, Action: "click", Target: label}, w)
+			_, _, err := runInteraction(ctx, interaction{App: w.App, Action: "click", Target: label}, w, true)
 			return err
 		},
 		media: func(ctx context.Context, app, action string) bool {

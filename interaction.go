@@ -52,7 +52,7 @@ func interactionParts(p string) []string {
 }
 
 func validApp(app string) bool {
-	if !appName.MatchString(app) || strings.Contains(app, "..") || strings.Contains(app, " and ") {
+	if strings.HasPrefix(appKey(app), "nordpass") || !appName.MatchString(app) || strings.Contains(app, "..") || strings.Contains(app, " and ") {
 		return false
 	}
 	switch strings.TrimSuffix(strings.ToLower(strings.ReplaceAll(app, " ", "")), ".exe") {

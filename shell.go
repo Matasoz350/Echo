@@ -17,6 +17,7 @@ import (
 
 type installedApp struct{ Name, AppID string }
 
+var shellID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{1,160}$`)
 var packageID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*_[A-Za-z0-9]+![A-Za-z0-9._-]+$`)
 var appleID = regexp.MustCompile(`(?i)^AppleInc\.AppleMusic(?:Win)?_[a-z0-9]+![a-z0-9._-]+$`)
 
@@ -211,7 +212,7 @@ func desktopRequest(prompt string) bool {
 // and Windows will show the full resolved name for confirmation.
 func resolveAppName(apps []installedApp, requested string) string {
 	key := appKey(requested)
-	if len(key) < 3 {
+	if len(key) < 3 || key == "nordpass" {
 		return requested
 	}
 	var name string

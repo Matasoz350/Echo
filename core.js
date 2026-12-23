@@ -200,11 +200,13 @@ const core = (() => {
     $("#voiceSkip").disabled = !speaking && !reply;
     $("#voiceWeb").setAttribute("aria-checked", String(enabled(webSwitch)));
     $("#voiceAgent").setAttribute("aria-checked", String(enabled(agentSwitch)));
-    $("#voiceHelp").textContent = muted
-      ? "Tap the microphone to resume"
-      : enabled(agentSwitch) || enabled(webSwitch)
-        ? "Voice requests use the enabled tools automatically."
-        : "Speak naturally, then pause. Echo listens again after replying.";
+    $("#voiceHelp").textContent = pendingAgent
+      ? "Say yes or no · Stays on for this session · Esc to cancel"
+      : muted
+        ? "Tap the microphone to resume"
+        : enabled(agentSwitch) || enabled(webSwitch)
+          ? "Voice requests use the enabled tools automatically."
+          : "Speak naturally, then pause. Echo listens again after replying.";
     document.body.dataset.phase = text;
   }
   function line(text) {
@@ -228,7 +230,7 @@ const core = (() => {
   }
   function mute() {
     muted = !muted;
-    if (muted && session?.mode === "listen") pause();
+    if (muted && (pendingAgent || session?.mode === "listen")) pause();
     if (!muted) {
       warn("");
       silence = 0;
@@ -247,12 +249,13 @@ const core = (() => {
   $("#voicePause").onclick = mute;
   $("#voiceSkip").onclick = interrupt;
   $("#voiceWeb").onclick = () => {
-    if (session?.mode === "listen") pause();
+    if (pendingAgent || session?.mode === "listen") pause();
     webSwitch.click();
     resume();
     phase();
   };
   $("#voiceAgent").onclick = async () => {
+    if (pendingAgent) return pendingAgent(true);
     if (session?.mode === "listen") pause();
     await agentSwitch.onclick();
     resume();
@@ -293,6 +296,72 @@ const core = (() => {
     $("#sample").textContent =
       session?.mode === "speak" ? "Stop" : "Test voice";
   }
+  // Only a reply to this question, in the original conversation, can enable tools.
+  let pendingAgent = null;
+  function askAgent(spoken) {
+    const row = $("#agentQuestion"),
+      owner = chat,
+      model = chat.Model;
+    const question = "Should I turn on Agent Mode and continue?";
+    return new Promise((resolve) => {
+      let retries = 0;
+      const finish = (allow) => {
+        if (pendingAgent !== finish) return;
+        pendingAgent = null;
+        clearTimeout(timer);
+        row.hidden = true;
+        if (session?.permission) pause();
+        const valid =
+          allow && owner === chat && model === chat.Model && online && !library;
+        line(valid ? "Turning on Agent Mode…" : "Agent Mode stays off.");
+        resolve(valid);
+      };
+      const timer = setTimeout(() => finish(false), 45000);
+      pendingAgent = finish;
+      $("#agentYes").onclick = () => finish(true);
+      $("#agentNo").onclick = () => finish(false);
+      if (!inVoice) row.hidden = false;
+      if (!spoken) return;
+      const listen = () => {
+        if (pendingAgent !== finish) return;
+        run("listen");
+        session.permission = true;
+        session.after = (done) => {
+          if (pendingAgent !== finish) return;
+          const answer = ((!done?.uncertain && done?.words) || "")
+            .toLowerCase()
+            .replace(/[.,!?]/g, "")
+            .trim();
+          if (
+            /^(yes|yeah|yep|sure|okay|ok|go ahead|do it|turn it on|enable agent mode)(?: please| go ahead| do it| turn it on)?$/.test(
+              answer,
+            )
+          )
+            return finish(true);
+          if (
+            !done ||
+            /^(no|nope|no thanks|cancel|stop|never mind|don't|do not)$/.test(
+              answer,
+            ) ||
+            retries++
+          )
+            return finish(false);
+          askAgain("I didn't catch that. Say yes or no.");
+        };
+      };
+      const askAgain = (text) => {
+        line(text);
+        if ($("#speakMode").value === "off") {
+          listen();
+          return;
+        }
+        run("speak", text);
+        session.permission = true;
+        session.after = listen;
+      };
+      askAgain(question);
+    });
+  }
   function ask(question, callback) {
     const listen = () => {
       run("listen");
@@ -315,6 +384,10 @@ const core = (() => {
     });
   }
   function pause() {
+    if (pendingAgent) {
+      pendingAgent(false);
+      return;
+    }
     clearTimeout(resumeTimer);
     if (!session) return;
     if (session.ack) session.after();
@@ -676,8 +749,7 @@ const core = (() => {
             ? r.observation
             : r.lastVerified
               ? "Confirmed. " + r.lastResult
-              : "I sent the request, but I couldn't verify the result. Check " +
-                r.lastResult;
+              : "I couldn't confirm this step. " + r.lastResult;
       line(result);
       run("speak", clean(result).slice(0, 480));
       return;
@@ -693,6 +765,7 @@ const core = (() => {
     resume();
   }
   function sync() {
+    if (pendingAgent && (library || !online)) pendingAgent(false);
     $("#pinCore").hidden = library;
     const docked = mini && !!chat.Messages.length;
     stage.hidden = !docked;
@@ -792,11 +865,13 @@ const core = (() => {
   };
   input.addEventListener("input", () => {
     transcript = null;
-    if (session?.mode === "listen" || session?.mode === "wake") pause();
+    if (pendingAgent || session?.mode === "listen" || session?.mode === "wake")
+      pause();
     resume();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("dialog[open]")) {
+      if (pendingAgent) return pendingAgent(false);
       if (inVoice) {
         if (reply || session?.mode === "stream") interrupt();
         else leaveVoice();
@@ -809,6 +884,8 @@ const core = (() => {
   $("#talkPage").onclick = mic.onclick = orb.onclick = talk;
   return {
     line,
+    askAgent,
+    cancelAgent: () => pendingAgent?.(false),
     ask,
     announce,
     energy: () => Math.min(1, session?.energy || 0),

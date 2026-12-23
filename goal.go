@@ -34,7 +34,13 @@ func cleanCommand(p string) string {
 	p = strings.TrimRight(strings.Join(strings.Fields(p), " "), ".!? ")
 	p = lead.ReplaceAllString(p, "")
 	p = regexp.MustCompile(`(?i)[, ]+please$`).ReplaceAllString(p, "")
-	return regexp.MustCompile(`(?i)\byou tube\b`).ReplaceAllString(p, "YouTube")
+	p = regexp.MustCompile(`(?i)\byou tube\b`).ReplaceAllString(p, "YouTube")
+	p = regexp.MustCompile(`(?i)\bnord[ -]?pass\b`).ReplaceAllString(p, "NordPass")
+	if openVerb.MatchString(p) {
+		p = regexp.MustCompile(`(?i)[, ]+(?:(?:the|my) )?(?:desktop |windows )?(?:app|application|program)(?: for me)?$`).ReplaceAllString(p, "")
+		p = regexp.MustCompile(`(?i)^(?:open|run|launch|start) (?:the |my )?(?:app|application|program) (?:called )?`).ReplaceAllString(p, "open ")
+	}
+	return p
 }
 func browserKey(name string) string {
 	m := browserName.FindStringSubmatch(name)
@@ -85,6 +91,9 @@ func parseGoal(prompt, focus string) (goal, bool) {
 	if p == "" || len(p) > 700 || noDesktop.MatchString(p) || sensitive(p) || powerRequest.MatchString(p) {
 		return goal{}, false
 	}
+	if action, ok := playback(p, focus); ok && (!strings.EqualFold(focus, "spotify") || mentioned(p, "apple music")) {
+		return goal{App: "Apple Music", Task: p, Media: action}, true
+	}
 	if m := browserEnd.FindStringSubmatch(p); m != nil && openVerb.MatchString(p) {
 		return browserGoal(m[1], strings.TrimSuffix(p, m[0]))
 	}
@@ -103,6 +112,11 @@ func parseGoal(prompt, focus string) (goal, bool) {
 		}
 		if strings.EqualFold(app, "youtube") && playVideo.MatchString(tail) {
 			return browserGoal("brave", "youtube and "+tail)
+		}
+		if appKey(app) == "applemusic" && tail != "" {
+			if action, ok := playback(tail, "Apple Music"); ok {
+				return goal{App: "Apple Music", Task: tail, Media: action}, true
+			}
 		}
 		if strings.EqualFold(app, "apple music") && tail == "" {
 			return goal{App: "Apple Music"}, true
@@ -141,6 +155,10 @@ func insideGoal(app, body string) (goal, bool) {
 	g := goal{App: app, Task: body}
 	if m := callCommand.FindStringSubmatch(body); m != nil {
 		g.Contact = m[1]
+	}
+	if action, ok := playback(body, app); ok && appKey(app) == "applemusic" {
+		g.Media = action
+		return g, true
 	}
 	if strings.EqualFold(app, "apple music") && regexp.MustCompile(`(?i)^(play|pause|resume|skip|stop|next|previous)$`).MatchString(body) {
 		g.Media = strings.ToLower(body)
@@ -223,7 +241,9 @@ func selectControl(ctx context.Context, t task, g goal, v appView, history []str
 			continue
 		}
 		if (g.Media == "play" || g.Media == "resume" || g.Media == "playlist" && len(history) > 0 || g.Media == "video" && len(history) > 0) && regexp.MustCompile(`(?i)^(play( all)?|shuffle|play \(k\))$`).MatchString(label) {
-			play = label
+			if play == "" || strings.EqualFold(label, "play") {
+				play = label
+			}
 		}
 		if mentioned(g.Task, label) && len(label) > 2 {
 			exact = label
@@ -283,8 +303,20 @@ func (d *desktopTools) drive(ctx context.Context, t task, g goal, send func(even
 	}
 	phase := func(s string) { send(event{Kind: "phase", Text: "Agent · " + s}) }
 	verify := func(s string) { send(event{Kind: "action", Text: s, Verified: true}) }
-	phase("Looking for " + g.App)
 	a := d.driver
+	directMedia := g.Media != "" && g.Media != "video" && g.Media != "playlist" && g.Media != "album"
+	if directMedia {
+		phase("Checking the current music session")
+		if a.media(ctx, g.App, g.Media) {
+			send(event{Kind: "focus", Text: g.App})
+			verify("Apple Music · " + map[string]string{"play": "Playing", "pause": "Paused", "resume": "Playing", "next": "Next track", "skip": "Next track", "previous": "Previous track"}[g.Media])
+			return nil
+		}
+		if g.Media != "play" && g.Media != "resume" && g.Media != "pause" {
+			return errors.New("The track change wasn't confirmed. Check the current queue.")
+		}
+	}
+	phase("Looking for " + g.App)
 	w, err := a.launch(ctx, g)
 	if err != nil {
 		return err
@@ -297,24 +329,19 @@ func (d *desktopTools) drive(ctx context.Context, t task, g goal, send func(even
 	if g.URL == "" && g.Task == "" {
 		return nil
 	}
-	if g.Media != "" && g.Media != "video" && g.Media != "playlist" {
-		phase("Checking playback")
-		if a.media(ctx, g.App, g.Media) {
-			verify("Windows confirmed " + g.Media + " in " + g.App)
-			return nil
-		}
-		if g.Media != "play" && g.Media != "resume" {
-			return errors.New("Playback change unconfirmed. Check the current queue.")
-		}
+	if g.Media == "album" || g.Media == "playlist" {
+		return d.collection(ctx, t, w, g, send)
 	}
-
+	if directMedia && g.Media == "pause" {
+		return errors.New("Apple Music didn't confirm pause. Check the active player.")
+	}
 	var history []string
 	for n := 0; n <= 4; n++ {
 		if ctx.Err() != nil || !d.enabled.Load() {
 			return errors.New("Agent stopped.")
 		}
 		phase("Checking " + g.App)
-		if g.Media != "" && g.Media != "video" && n > 0 && a.media(ctx, g.App, "status") {
+		if directMedia && n > 0 && a.media(ctx, g.App, "status") {
 			verify("Windows reports media playing in " + g.App)
 			return nil
 		}
@@ -324,6 +351,13 @@ func (d *desktopTools) drive(ctx context.Context, t task, g goal, send func(even
 				return d.offerView(ctx, t, w, g, err, send)
 			}
 			return err
+		}
+		if directMedia && v.Playing {
+			verify("Apple Music shows the Pause control")
+			return nil
+		}
+		if directMedia && n > 0 && strings.EqualFold(history[n-1], "play") {
+			return errors.New("I pressed Play but couldn't verify playback.")
 		}
 		if g.Media == "video" && g.URL == "" && v.Host != "youtube.com" {
 			return errors.New("I couldn't verify an active YouTube tab in this browser.")

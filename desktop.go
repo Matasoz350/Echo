@@ -21,6 +21,7 @@ type desktopStep struct {
 	Desktop              bool
 }
 type desktopTools struct {
+	website    func(context.Context, string) string
 	driver     *driver
 	screen     *screenTools
 	files      func(context.Context, *desktopTools, shellRequest) (string, error)
@@ -246,6 +247,18 @@ func (d *desktopTools) perform(ctx context.Context, steps []desktopStep, send fu
 		verified := s.ID == "account"
 		if verified {
 			label += " · active profile verified"
+		}
+		if s.URL != "" && d.website != nil {
+			if browser := d.website(ctx, s.URL); browser != "" {
+				verified = true
+				label += " · site visible in " + browser
+				send(event{Kind: "focus", Text: browser})
+			} else if strings.HasSuffix(s.URL, "/") {
+				label += " · I couldn't verify the active tab"
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 		}
 		if d.visible != nil && (s.ID == "notepad" || s.ID == "paint" || s.ID == "calculator" || s.ID == "steam" || s.ID == "shortcut" || s.ID == "music" && s.Name == "open") {
 			name := s.ID

@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -144,7 +145,31 @@ public static class EchoControlTest {
 	if err := os.Remove(filepath.Join(dir, "result.txt")); err != nil {
 		t.Fatal(err)
 	}
-	_, verified, err := interactWindows(ctx, interaction{App: name, Action: "click", Target: "Check"})
+	// Exercise the real two-way pointer protocol without moving a CI host's mouse.
+	worker := func(move func(context.Context, windowRef, screenPoint) error) ([]byte, error) {
+		cmd := exec.CommandContext(ctx, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", interactScript)
+		cmd.Env = append(windowEnv(picked), "ECHO_UI_APP="+name, "ECHO_UI_TARGET=Check", "ECHO_UI_ACTION=click")
+		return visibleCommand(ctx, cmd, interaction{App: name, Action: "click", Target: "Check"}, picked, move)
+	}
+	if _, e := worker(func(context.Context, windowRef, screenPoint) error { return errCursor }); e != errCursor {
+		t.Fatal("interruption", e)
+	}
+	if _, e := os.Stat(filepath.Join(dir, "result.txt")); !os.IsNotExist(e) {
+		t.Fatal("interrupted press was sent", e)
+	}
+	aimed := false
+	out, e := worker(func(_ context.Context, w windowRef, pt screenPoint) error {
+		aimed = w.Handle == picked.Handle && w.PID == picked.PID && pt != (screenPoint{})
+		if !aimed {
+			return errCovered
+		}
+		return nil
+	})
+	if e != nil || !aimed {
+		inspect()
+		t.Fatal("aim", e, string(out))
+	}
+	_, verified, err := controlReceipt(strings.TrimSpace(string(out)))
 	if err != nil || verified {
 		inspect()
 		t.Fatal("press", verified, err)

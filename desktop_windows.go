@@ -9,7 +9,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -64,31 +63,7 @@ func pointer(ctx context.Context, id string) error {
 	} else if strings.Contains(id, "bottom") {
 		y = int32(height) - 41
 	}
-	get, set := user32.NewProc("GetCursorPos"), user32.NewProc("SetCursorPos")
-	var from screenPoint
-	if ok, _, _ := get.Call(uintptr(unsafe.Pointer(&from))); ok == 0 {
-		return errors.New("Pointer unavailable.")
-	}
-	prev := from
-	for i := 1; i <= 26; i++ {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(14 * time.Millisecond):
-		}
-		var current screenPoint
-		ok, _, _ := get.Call(uintptr(unsafe.Pointer(&current)))
-		if ok == 0 || keyHeld(1) || keyHeld(2) || keyHeld(4) || current != prev {
-			return errors.New("Pointer control returned to you.")
-		}
-		t := float64(i) / 26
-		t = t * t * (3 - 2*t)
-		prev = screenPoint{from.X + int32(float64(x-from.X)*t), from.Y + int32(float64(y-from.Y)*t)}
-		if ok, _, _ := set.Call(uintptr(prev.X), uintptr(prev.Y)); ok == 0 {
-			return errors.New("Windows declined pointer movement.")
-		}
-	}
-	return nil
+	return glide(ctx, windowRef{}, screenPoint{x, y})
 }
 
 func confirmAction(ctx context.Context, d *desktopTools, text string) error {
@@ -130,49 +105,19 @@ func extraAction(ctx context.Context, d *desktopTools, s desktopStep) error {
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 		return cmd.Run()
 	case "shortcut":
-		var roots []string
-		for _, folder := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Programs, windows.FOLDERID_CommonPrograms} {
-			if root, err := windows.KnownFolderPath(folder, 0); err == nil {
-				roots = append(roots, root)
-			}
-		}
-		path, err := matchShortcut(ctx, roots, s.Name)
-		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			if validApp(s.Name) {
-				if apps, err := startApps(ctx); err == nil {
-					real := resolveAppName(apps, s.Name)
-					if real != s.Name {
-						if link, err := matchShortcut(ctx, roots, real); err == nil {
-							if err := confirmAction(ctx, d, "Open this matching Start menu shortcut?\n\n"+link); err != nil {
-								return err
-							}
-							return registeredOpen(link)
-						}
-					}
-				}
-			}
-			// Some installed games have no Start menu shortcut.
-			if id, gameErr := resolveGame(ctx, steamRoots(), s.Name); gameErr == nil && ctx.Err() == nil {
-				return registeredOpen("steam://rungameid/" + id)
-			}
-			return openPackaged(ctx, d, s.Name)
-		}
-		if err := confirmAction(ctx, d, "Open this Windows Start menu shortcut?\n\n"+path); err != nil {
-			return err
-		}
-		return registeredOpen(path)
+		return launchInstalled(ctx, d, s.Name)
 	}
 	return errors.New("Unknown action.")
 }
 
 func windowsDesktop(workspace string) *desktopTools {
 	d := &desktopTools{visible: visibleApp, gameStatus: steamStatus, pause: 750 * time.Millisecond, escape: func() bool { return keyHeld(0x1b) }}
+	d.website = verifyWebsite
 	d.driver = windowsDriver(d)
 	d.files = windowsFiles
-	d.interact = interactWindows
+	d.interact = func(ctx context.Context, i interaction) (string, bool, error) {
+		return runInteraction(ctx, i, windowRef{}, true)
+	}
 	d.approveUI = func(ctx context.Context, steps []desktopStep) error { return reviewControls(ctx, d, steps) }
 	d.execute = func(ctx context.Context, s desktopStep) error {
 		if err := ctx.Err(); err != nil {
@@ -252,13 +197,16 @@ func visibleApp(ctx context.Context, name string) bool {
 	if strings.EqualFold(name, "paint") {
 		names = append(names, "mspaint")
 	}
-	timeout := 2600 * time.Millisecond
+	timeout := 7 * time.Second
 	if strings.EqualFold(name, "apple music") {
 		timeout = 12 * time.Second
 	}
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	for {
+		if appKey(name) == "nordpass" && nordPassVisible() {
+			return true
+		}
 		for _, w := range screenWindows() {
 			for _, n := range names {
 				if strings.EqualFold(w.App, n) || appKey(w.App) == appKey(n) {

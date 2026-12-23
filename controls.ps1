@@ -20,6 +20,17 @@ if ($action -in @('music','playback')) {
     if ($action -eq 'playback') {
         if ($env:ECHO_PLAYER -ne 'Apple Music') {exit 4}
         if (!$music) {exit 4}
+        if ($target -like 'check:album:*') {
+            $parts=$target -split ':',3
+            for ($i=0;$i -lt 6;$i++) {
+                if ($music.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') {
+                    $props=Wait-EchoOperation ($music.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType=WindowsRuntime])
+                    if ($props.AlbumTitle -and $parts[2].IndexOf($props.AlbumTitle,[StringComparison]::OrdinalIgnoreCase) -ge 0) {exit 0}
+                }
+                Start-Sleep -Milliseconds 300
+            }
+            exit 4
+        }
         if ($target -eq 'status') {
             if ($music.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') {exit 0}
             exit 4
@@ -44,7 +55,8 @@ if ($action -in @('music','playback')) {
         'previous' { $music.TrySkipPreviousAsync() }
         default { $music.TryPlayAsync() }
     }
-    if (!(Wait-EchoOperation $op ([bool]))) { exit 4 }
+    $accepted=Wait-EchoOperation $op ([bool])
+    if (!$accepted -and $action -ne 'playback') {exit 4}
     if ($action -eq 'playback') {
         if ($target -in @('previous','skip','next')) {exit 4}
         $wanted=if ($target -in @('pause','stop')) {'Paused'} else {'Playing'}
@@ -52,6 +64,9 @@ if ($action -in @('music','playback')) {
             Start-Sleep -Milliseconds 250
             $music=Find-EchoMusic
             if ($music -and $music.GetPlaybackInfo().PlaybackStatus.ToString() -eq $wanted) {exit 0}
+            if ($i -eq 4 -and !$accepted -and $music -and $wanted -eq 'Playing' -and $music.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Paused' -and $music.GetPlaybackInfo().Controls.IsPlayPauseToggleEnabled) {
+                $accepted=Wait-EchoOperation ($music.TryTogglePlayPauseAsync()) ([bool])
+            }
         }
         exit 4
     }

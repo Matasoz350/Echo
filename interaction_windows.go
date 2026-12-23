@@ -65,6 +65,9 @@ func windowEnv(w windowRef) []string {
 	return append(os.Environ(), fmt.Sprintf("ECHO_UI_HWND=%d", w.Handle), fmt.Sprintf("ECHO_UI_PID=%d", w.PID))
 }
 func scopedInteraction(ctx context.Context, i interaction, w windowRef) (string, bool, error) {
+	return runInteraction(ctx, i, w, false)
+}
+func runInteraction(ctx context.Context, i interaction, w windowRef, visible bool) (string, bool, error) {
 	if _, err := makeInteraction(i); err != nil {
 		return "", false, err
 	}
@@ -77,7 +80,16 @@ func scopedInteraction(ctx context.Context, i interaction, w windowRef) (string,
 	cmd := exec.CommandContext(ctx, filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", interactScript)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	cmd.Env = append(windowEnv(w), "ECHO_UI_APP="+processNames(i.App), "ECHO_UI_TARGET="+i.Target, "ECHO_UI_ACTION="+i.Action, "ECHO_UI_VALUE="+i.Text)
-	out, err := cmd.Output()
+	var out []byte
+	if visible && i.Action == "click" {
+		out, err = visibleCommand(ctx, cmd, i, w, glide)
+		if errors.Is(err, errCovered) || errors.Is(err, errCursor) || errors.Is(err, gone) {
+			return "", false, err
+		}
+	} else {
+		cmd.Env = append(cmd.Env, "ECHO_POINTER=0")
+		out, err = cmd.Output()
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return "", false, errors.New("The control check stopped. Result unknown.")
@@ -95,6 +107,7 @@ func scopedInteraction(ctx context.Context, i interaction, w windowRef) (string,
 			15: "The action was attempted but could not be verified. Check the app before retrying.",
 			16: "This control does not expose a supported press action.",
 			17: "Too many controls to identify a unique match.",
+			20: "The visible control moved or changed. No click was sent.",
 			18: "That field already has text. Echo left it unchanged.",
 		}[code]
 		if reason == "" {
